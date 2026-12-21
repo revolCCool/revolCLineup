@@ -25,26 +25,22 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const map = getParam(sp, "map", "all");
   const side = getParam(sp, "side", "all");
   const grenade = getParam(sp, "grenade", "all");
-  const favorites = getParam(sp, "favorites", "false") === "true";
-  const sortRaw = getParam(sp, "sort", "favorites");
+  const sortRaw = getParam(sp, "sort", "newest");
   const sort: SortOption =
-    sortRaw === "newest" || sortRaw === "title" || sortRaw === "favorites"
-      ? sortRaw
-      : "favorites";
+    sortRaw === "title" || sortRaw === "newest" ? sortRaw : "newest";
 
   const initialData = queryLineups({
     q: q || undefined,
     map,
     side,
     grenade,
-    favorites,
     sort,
   });
 
   return (
     <LineupAggregator
       initialData={initialData}
-      initialParams={{ q, map, side, grenade, favorites, sort }}
+      initialParams={{ q, map, side, grenade, sort }}
     />
   );
 }

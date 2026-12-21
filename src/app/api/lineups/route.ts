@@ -67,16 +67,13 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const sortRaw = searchParams.get("sort");
     const sort: SortOption | undefined =
-      sortRaw === "newest" || sortRaw === "favorites" || sortRaw === "title"
-        ? sortRaw
-        : undefined;
+      sortRaw === "newest" || sortRaw === "title" ? sortRaw : undefined;
 
     const data = queryLineups({
       q: searchParams.get("q") ?? undefined,
       map: searchParams.get("map") ?? undefined,
       side: searchParams.get("side") ?? undefined,
       grenade: searchParams.get("grenade") ?? undefined,
-      favorites: searchParams.get("favorites") === "true",
       sort,
     });
 

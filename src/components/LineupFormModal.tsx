@@ -4,10 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { X, Upload, Camera, Loader2 } from "lucide-react";
 import type { Lineup } from "@/lib/types";
 import {
+  CLICK_TYPES,
   CS2_MAPS,
   GRENADE_TYPES,
+  MOVE_DIRECTIONS,
   SIDES,
-  THROW_TYPES,
+  formatThrowType,
+  parseThrowType,
+  type ClickType,
+  type MoveDirection,
+  type MoveStance,
 } from "@/lib/constants";
 import { getMediaUrl } from "@/lib/media";
 
@@ -34,8 +40,37 @@ export function LineupFormModal({
   const [grenade, setGrenade] = useState("smoke");
   const [fromCallout, setFromCallout] = useState("");
   const [toCallout, setToCallout] = useState("");
-  const [throwType, setThrowType] = useState<string>(THROW_TYPES[0]);
+  const [clickType, setClickType] = useState<ClickType>("Left-Click");
+  const [moveDirs, setMoveDirs] = useState<MoveDirection[]>([]);
+  const [stance, setStance] = useState<MoveStance>("none");
+  const [isJumpthrow, setIsJumpthrow] = useState(false);
   const [tags, setTags] = useState("");
+
+  const computedThrowType = formatThrowType(
+    clickType,
+    moveDirs,
+    stance,
+    isJumpthrow
+  );
+
+  const toggleMoveDir = (dir: MoveDirection) => {
+    const opposite: Record<MoveDirection, MoveDirection> = {
+      W: "S",
+      S: "W",
+      A: "D",
+      D: "A",
+    };
+    setMoveDirs((prev) => {
+      if (prev.includes(dir)) {
+        const next = prev.filter((d) => d !== dir);
+        if (next.length === 0) {
+          setStance((s) => (s === "walk" ? "none" : s));
+        }
+        return next;
+      }
+      return [...prev.filter((d) => d !== opposite[dir]), dir];
+    });
+  };
   const [notes, setNotes] = useState("");
   const [setpos, setSetpos] = useState("");
   const [verifiedPatch, setVerifiedPatch] = useState("CS2 2026");
@@ -126,7 +161,11 @@ export function LineupFormModal({
         setGrenade(editing.grenade);
         setFromCallout(editing.fromCallout);
         setToCallout(editing.toCallout);
-        setThrowType(editing.throwType);
+        const parsedThrow = parseThrowType(editing.throwType);
+        setClickType(parsedThrow.clickType);
+        setMoveDirs(parsedThrow.moveDirs);
+        setStance(parsedThrow.stance);
+        setIsJumpthrow(parsedThrow.isJumpthrow);
         setTags(editing.tags.join(", "));
         setNotes(editing.notes);
         setSetpos(editing.setpos);
@@ -140,7 +179,10 @@ export function LineupFormModal({
         setGrenade("smoke");
         setFromCallout("");
         setToCallout("");
-        setThrowType("Jumpthrow");
+        setClickType("Left-Click");
+        setMoveDirs([]);
+        setStance("none");
+        setIsJumpthrow(false);
         setTags("");
         setNotes("");
         setSetpos("");
@@ -270,7 +312,7 @@ export function LineupFormModal({
         grenade,
         fromCallout: fromCallout.trim(),
         toCallout: toCallout.trim(),
-        throwType,
+        throwType: computedThrowType,
         tags: tags
           .split(",")
           .map((t) => t.trim())
@@ -546,8 +588,8 @@ export function LineupFormModal({
           <span className="error-msg">Error: Enter a lineup title (at least 2 characters).</span>
         </div>
 
-        {/* Map / Side / Utility / Throw */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {/* Map / Side / Utility */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="cs2-field flex flex-col gap-1">
             <label htmlFor="lineup-map" className="text-xs font-medium text-slate-300">
               Map
@@ -601,23 +643,121 @@ export function LineupFormModal({
               ))}
             </select>
           </div>
+        </div>
 
-          <div className="cs2-field flex flex-col gap-1">
-            <label htmlFor="lineup-throw" className="text-xs font-medium text-slate-300">
+        {/* Throw Builder: Click Type + WASD / Stance + Jumpthrow */}
+        <div className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-300">
               Throw Type
-            </label>
-            <select
-              id="lineup-throw"
-              value={throwType}
-              onChange={(e) => setThrowType(e.target.value)}
-              className="h-9 rounded-xl border border-slate-800 bg-slate-950/70 px-2 text-xs text-slate-100 transition focus:bg-slate-950 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+            </span>
+            <span className="rounded-md border border-brand-500/25 bg-brand-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-300">
+              {computedThrowType}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Click Type */}
+            <div
+              className="flex items-center gap-1"
+              role="group"
+              aria-label="Click type"
             >
-              {THROW_TYPES.map((t) => (
-                <option key={t} value={t} className="bg-slate-900">
-                  {t}
-                </option>
-              ))}
-            </select>
+              {CLICK_TYPES.map((ct) => {
+                const active = clickType === ct;
+                return (
+                  <button
+                    key={ct}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setClickType(ct)}
+                    className={`inline-flex h-8 items-center justify-center rounded-lg border px-2.5 text-xs font-semibold transition ${
+                      active
+                        ? "border-brand-500/50 bg-brand-500/15 text-brand-300"
+                        : "border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                    }`}
+                  >
+                    {ct}
+                  </button>
+                );
+              })}
+            </div>
+
+            <span className="hidden h-5 w-px bg-slate-800 sm:inline-block" aria-hidden="true" />
+
+            {/* WASD Movement + Run (default) / Walk / Crouch */}
+            <div
+              className="flex flex-wrap items-center gap-1"
+              role="group"
+              aria-label="Movement and stance"
+            >
+              {MOVE_DIRECTIONS.map((dir) => {
+                const active = moveDirs.includes(dir);
+                return (
+                  <button
+                    key={dir}
+                    type="button"
+                    aria-pressed={active}
+                    title={`${dir} (run by default)`}
+                    onClick={() => toggleMoveDir(dir)}
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border font-mono text-xs font-semibold transition ${
+                      active
+                        ? "border-brand-500/50 bg-brand-500/15 text-brand-300"
+                        : "border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                    }`}
+                  >
+                    {dir}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                aria-pressed={stance === "walk"}
+                disabled={moveDirs.length === 0}
+                onClick={() =>
+                  setStance((s) => (s === "walk" ? "none" : "walk"))
+                }
+                className={`inline-flex h-8 items-center justify-center rounded-lg border px-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                  stance === "walk"
+                    ? "border-brand-500/50 bg-brand-500/15 text-brand-300"
+                    : "border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                }`}
+              >
+                Walk
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={stance === "crouch"}
+                onClick={() =>
+                  setStance((s) => (s === "crouch" ? "none" : "crouch"))
+                }
+                className={`inline-flex h-8 items-center justify-center rounded-lg border px-2.5 text-xs font-semibold transition ${
+                  stance === "crouch"
+                    ? "border-brand-500/50 bg-brand-500/15 text-brand-300"
+                    : "border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                }`}
+              >
+                Crouch
+              </button>
+            </div>
+
+            <span className="hidden h-5 w-px bg-slate-800 sm:inline-block" aria-hidden="true" />
+
+            {/* Jumpthrow */}
+            <button
+              type="button"
+              aria-pressed={isJumpthrow}
+              onClick={() => setIsJumpthrow((j) => !j)}
+              className={`inline-flex h-8 items-center justify-center rounded-lg border px-2.5 text-xs font-semibold transition ${
+                isJumpthrow
+                  ? "border-brand-500/50 bg-brand-500/15 text-brand-300"
+                  : "border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+              }`}
+            >
+              Jumpthrow
+            </button>
           </div>
         </div>
 

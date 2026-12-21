@@ -16,7 +16,6 @@ interface LineupAggregatorProps {
     map: string;
     side: string;
     grenade: string;
-    favorites: boolean;
     sort: SortOption;
   };
 }
@@ -32,7 +31,6 @@ export function LineupAggregator({
   const [map, setMap] = useState(initialParams.map);
   const [side, setSide] = useState(initialParams.side);
   const [grenade, setGrenade] = useState(initialParams.grenade);
-  const [favoritesOnly, setFavoritesOnly] = useState(initialParams.favorites);
   const [sort, setSort] = useState<SortOption>(initialParams.sort);
 
   const [items, setItems] = useState<Lineup[]>(initialData.items);
@@ -52,10 +50,9 @@ export function LineupAggregator({
         q.trim() ||
           map !== "all" ||
           side !== "all" ||
-          grenade !== "all" ||
-          favoritesOnly
+          grenade !== "all"
       ),
-    [q, map, side, grenade, favoritesOnly]
+    [q, map, side, grenade]
   );
 
   const fetchLineups = useCallback(async () => {
@@ -64,8 +61,7 @@ export function LineupAggregator({
     if (map !== "all") params.set("map", map);
     if (side !== "all") params.set("side", side);
     if (grenade !== "all") params.set("grenade", grenade);
-    if (favoritesOnly) params.set("favorites", "true");
-    if (sort !== "favorites") params.set("sort", sort);
+    if (sort !== "newest") params.set("sort", sort);
 
     const qs = params.toString();
     const nextUrl = qs ? `/?${qs}` : "/";
@@ -84,7 +80,7 @@ export function LineupAggregator({
     } finally {
       setLoading(false);
     }
-  }, [q, map, side, grenade, favoritesOnly, sort]);
+  }, [q, map, side, grenade, sort]);
 
   // Debounce search text queries; fetch immediately on filter changes
   useEffect(() => {
@@ -131,34 +127,6 @@ export function LineupAggregator({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [activeLineup, formOpen, q]);
 
-  const handleToggleFavorite = async (lineup: Lineup) => {
-    const nextFav = !lineup.isFavorite;
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === lineup.id ? { ...item, isFavorite: nextFav } : item
-      )
-    );
-    setActiveLineup((prev) =>
-      prev && prev.id === lineup.id ? { ...prev, isFavorite: nextFav } : prev
-    );
-
-    const res = await fetch(`/api/lineups/${lineup.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isFavorite: nextFav }),
-    });
-
-    if (!res.ok) {
-      // Revert on failure
-      fetchLineups();
-      return;
-    }
-
-    if (favoritesOnly && !nextFav) {
-      fetchLineups();
-    }
-  };
-
   const handleDelete = async (lineup: Lineup) => {
     const res = await fetch(`/api/lineups/${lineup.id}`, { method: "DELETE" });
     if (res.ok) {
@@ -172,8 +140,7 @@ export function LineupAggregator({
     setMap("all");
     setSide("all");
     setGrenade("all");
-    setFavoritesOnly(false);
-    setSort("favorites");
+    setSort("newest");
   };
 
   return (
@@ -183,7 +150,6 @@ export function LineupAggregator({
         map={map}
         side={side}
         grenade={grenade}
-        favoritesOnly={favoritesOnly}
         sort={sort}
         mapCounts={mapCounts}
         totalResults={total}
@@ -193,7 +159,6 @@ export function LineupAggregator({
         onMapChange={setMap}
         onSideChange={setSide}
         onGrenadeChange={setGrenade}
-        onFavoritesToggle={() => setFavoritesOnly((v) => !v)}
         onSortChange={setSort}
         onResetFilters={handleResetFilters}
         onAddClick={() => {
@@ -215,7 +180,6 @@ export function LineupAggregator({
                 lineup={lineup}
                 index={idx}
                 onOpen={setActiveLineup}
-                onToggleFavorite={handleToggleFavorite}
               />
             ))}
           </div>
@@ -262,7 +226,6 @@ export function LineupAggregator({
       <ClipPlayerModal
         lineup={activeLineup}
         onClose={() => setActiveLineup(null)}
-        onToggleFavorite={handleToggleFavorite}
         onEdit={(lineup) => {
           setActiveLineup(null);
           setEditingLineup(lineup);

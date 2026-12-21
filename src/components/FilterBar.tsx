@@ -3,7 +3,6 @@
 import type { RefObject } from "react";
 import {
   Search,
-  Star,
   Plus,
   X,
   RotateCcw,
@@ -22,7 +21,6 @@ interface FilterBarProps {
   map: string;
   side: string;
   grenade: string;
-  favoritesOnly: boolean;
   sort: SortOption;
   mapCounts: Record<string, number>;
   totalResults: number;
@@ -32,7 +30,6 @@ interface FilterBarProps {
   onMapChange: (val: string) => void;
   onSideChange: (val: string) => void;
   onGrenadeChange: (val: string) => void;
-  onFavoritesToggle: () => void;
   onSortChange: (val: SortOption) => void;
   onResetFilters: () => void;
   onAddClick: () => void;
@@ -43,7 +40,6 @@ export function FilterBar({
   map,
   side,
   grenade,
-  favoritesOnly,
   sort,
   mapCounts,
   totalResults,
@@ -53,7 +49,6 @@ export function FilterBar({
   onMapChange,
   onSideChange,
   onGrenadeChange,
-  onFavoritesToggle,
   onSortChange,
   onResetFilters,
   onAddClick,
@@ -110,22 +105,6 @@ export function FilterBar({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onFavoritesToggle}
-              aria-pressed={favoritesOnly}
-              className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition ${
-                favoritesOnly
-                  ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
-                  : "border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700 hover:bg-slate-800/70 hover:text-white"
-              }`}
-            >
-              <Star
-                className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-amber-400 text-amber-400" : ""}`}
-              />
-              <span className="hidden sm:inline">Saved</span>
-            </button>
-
             <button
               type="button"
               onClick={onAddClick}
@@ -271,9 +250,6 @@ export function FilterBar({
                 aria-label="Sort lineups"
                 className="bg-transparent text-[11px] font-medium text-slate-200 focus:outline-none"
               >
-                <option value="favorites" className="bg-slate-900">
-                  Saved First
-                </option>
                 <option value="newest" className="bg-slate-900">
                   Newest
                 </option>

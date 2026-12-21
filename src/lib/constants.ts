@@ -90,18 +90,101 @@ export const GRENADE_BY_ID: Record<string, GrenadeInfo> = Object.fromEntries(
 export type SideId = "T" | "CT";
 export const SIDES: SideId[] = ["T", "CT"];
 
-export const THROW_TYPES = [
+export const CLICK_TYPES = [
   "Left-Click",
   "Right-Click",
   "Left+Right",
-  "Jumpthrow",
-  "W+Jumpthrow",
-  "Run+Jumpthrow",
-  "Crouch+Jumpthrow",
 ] as const;
 
-export type ThrowType = (typeof THROW_TYPES)[number];
+export type ClickType = (typeof CLICK_TYPES)[number];
+
+export const MOVE_DIRECTIONS = ["W", "A", "S", "D"] as const;
+export type MoveDirection = (typeof MOVE_DIRECTIONS)[number];
+
+export type MoveStance = "none" | "walk" | "crouch";
+
+const CANONICAL_DIR_ORDER: MoveDirection[] = ["W", "S", "A", "D"];
+
+export function formatThrowType(
+  clickType: ClickType,
+  moveDirs: MoveDirection[],
+  stance: MoveStance,
+  isJumpthrow: boolean
+): string {
+  const parts: string[] = [clickType];
+  const dirStr = CANONICAL_DIR_ORDER.filter((d) => moveDirs.includes(d)).join("");
+
+  if (dirStr) {
+    if (stance === "walk") parts.push(`Walk ${dirStr}`);
+    else if (stance === "crouch") parts.push(`Crouch ${dirStr}`);
+    else parts.push(dirStr);
+  } else if (stance === "crouch") {
+    parts.push("Crouch");
+  }
+
+  if (isJumpthrow) {
+    parts.push("Jumpthrow");
+  }
+
+  return parts.join(" + ");
+}
+
+export function parseThrowType(raw: string): {
+  clickType: ClickType;
+  moveDirs: MoveDirection[];
+  stance: MoveStance;
+  isJumpthrow: boolean;
+} {
+  let clickType: ClickType = "Left-Click";
+  let moveDirs: MoveDirection[] = [];
+  let stance: MoveStance = "none";
+  let isJumpthrow = false;
+  let sawLegacyRun = false;
+
+  const normalized = raw.trim().replace(/left\s*\+\s*right/gi, "__LR__");
+  const tokens = normalized
+    .split(/[\s+]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+  for (const token of tokens) {
+    const lower = token.toLowerCase();
+    if (token === "__LR__") {
+      clickType = "Left+Right";
+    } else if (lower === "left-click") {
+      clickType = "Left-Click";
+    } else if (lower === "right-click") {
+      clickType = "Right-Click";
+    } else if (lower === "jumpthrow") {
+      isJumpthrow = true;
+    } else if (lower === "crouch") {
+      stance = "crouch";
+    } else if (lower === "walk") {
+      stance = "walk";
+    } else if (lower === "run") {
+      sawLegacyRun = true;
+    } else if (/^[wasd]{1,2}$/i.test(token)) {
+      const chars = token.toUpperCase().split("") as MoveDirection[];
+      const unique = Array.from(new Set(chars));
+      const hasConflict =
+        (unique.includes("W") && unique.includes("S")) ||
+        (unique.includes("A") && unique.includes("D"));
+      if (!hasConflict) {
+        moveDirs = unique;
+      }
+    }
+  }
+
+  if (sawLegacyRun && moveDirs.length === 0) {
+    moveDirs = ["W"];
+  }
+  if (stance === "walk" && moveDirs.length === 0) {
+    stance = "none";
+  }
+
+  return { clickType, moveDirs, stance, isJumpthrow };
+}
 
 export const PLAYBACK_SPEEDS = [0.25, 0.5, 0.75, 1, 1.25] as const;
 
-export type SortOption = "newest" | "favorites" | "title";
+export type SortOption = "newest" | "title";

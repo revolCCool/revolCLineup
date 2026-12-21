@@ -15,7 +15,6 @@ export interface Lineup {
   clipFilename: string;
   posterFilename: string | null;
   durationSec: number;
-  isFavorite: boolean;
   verifiedPatch: string;
   createdAt: string;
   updatedAt: string;
@@ -26,7 +25,6 @@ export interface LineupQueryParams {
   map?: string;
   side?: string;
   grenade?: string;
-  favorites?: boolean;
   sort?: SortOption;
 }
 

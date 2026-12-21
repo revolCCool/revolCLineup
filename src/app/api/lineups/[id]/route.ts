@@ -150,7 +150,6 @@ export async function PATCH(
     const body = (await request.json()) as Record<string, unknown>;
     const patch: Parameters<typeof updateLineup>[1] = {};
 
-    if (typeof body.isFavorite === "boolean") patch.isFavorite = body.isFavorite;
     if (typeof body.title === "string") patch.title = body.title;
     if (typeof body.map === "string" && VALID_MAPS.has(body.map.toLowerCase())) {
       patch.map = body.map.toLowerCase();

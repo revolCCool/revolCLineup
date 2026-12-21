@@ -25,7 +25,7 @@ export const SEED_LINEUPS: SeedLineup[] = [
     grenade: "smoke",
     fromCallout: "T Spawn",
     toCallout: "Mid Window",
-    throwType: "W+Jumpthrow",
+    throwType: "Left-Click + W + Jumpthrow",
     tags: ["mid-control", "instant", "default", "execute"],
     notes:
       "Wedge into the trash can corner outside T Spawn. Aim at the right edge of the wooden door frame under the upper arch, hold D briefly if using instant spawn variant, or tap W+Jumpthrow from the trash can lineup.",
@@ -76,7 +76,7 @@ export const SEED_LINEUPS: SeedLineup[] = [
     grenade: "smoke",
     fromCallout: "A Ramp",
     toCallout: "CT Ticket",
-    throwType: "Jumpthrow",
+    throwType: "Left-Click + Jumpthrow",
     tags: ["a-execute", "ticket", "ct-spawn"],
     notes:
       "Stand in the corner behind the wooden box outside Tetris/A Ramp. Aim at the middle of the horizontal crossbar protruding from the building roof edge and jumpthrow.",
@@ -93,7 +93,7 @@ export const SEED_LINEUPS: SeedLineup[] = [
     grenade: "smoke",
     fromCallout: "B Apartments",
     toCallout: "Market Window",
-    throwType: "Jumpthrow",
+    throwType: "Left-Click + Jumpthrow",
     tags: ["b-execute", "kitchen", "market"],
     notes:
       "Wedge into the recessed corner of the back wall on the ledge outside B Apartments. Aim at the top-right corner of the blue doorway frame across the alley and jumpthrow.",
@@ -161,7 +161,7 @@ export const SEED_LINEUPS: SeedLineup[] = [
     grenade: "molotov",
     fromCallout: "Bottom Banana",
     toCallout: "Car / Sandbags",
-    throwType: "Run+Jumpthrow",
+    throwType: "Left-Click + W + Jumpthrow",
     tags: ["entry", "clear", "anti-aggression"],
     notes:
       "From behind half-wall protection at the start of Banana, aim just above the corner chimney edge along the roof line. Take two quick steps and release with a run-jumpthrow.",
@@ -178,7 +178,7 @@ export const SEED_LINEUPS: SeedLineup[] = [
     grenade: "smoke",
     fromCallout: "T Spawn",
     toCallout: "Mid Xbox",
-    throwType: "Jumpthrow",
+    throwType: "Left-Click + Jumpthrow",
     tags: ["mid-control", "catwalk", "short-a"],
     notes:
       "Walk into the corner along the T Spawn back wall facing Mid doors. Aim at the dark horizontal shadow intersection above the second window on the far left building and jumpthrow.",
@@ -212,7 +212,7 @@ export const SEED_LINEUPS: SeedLineup[] = [
     grenade: "smoke",
     fromCallout: "T Spawn",
     toCallout: "Mid Red Room",
-    throwType: "W+Jumpthrow",
+    throwType: "Left-Click + W + Jumpthrow",
     tags: ["mid-control", "window", "instant"],
     notes:
       "Stand centered against the moss-covered pillar in T Spawn. Aim directly at the vertical crease between the two stone blocks just above the temple archway and tap W+Jumpthrow.",
@@ -246,7 +246,7 @@ export const SEED_LINEUPS: SeedLineup[] = [
     grenade: "smoke",
     fromCallout: "T Spawn",
     toCallout: "Outside Secret Cross",
-    throwType: "Jumpthrow",
+    throwType: "Left-Click + Jumpthrow",
     tags: ["outside", "wall", "secret", "lurk"],
     notes:
       "Line up with the vertical yellow stripe on the fence outside T Spawn. Aim at the bottom-left corner of the blue shipping sign on the distant silo building and jumpthrow.",

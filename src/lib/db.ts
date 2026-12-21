@@ -61,7 +61,6 @@ function rowToLineup(row: LineupRow): Lineup {
     clipFilename: row.clip_filename,
     posterFilename: row.poster_filename,
     durationSec: row.duration_sec,
-    isFavorite: row.is_favorite === 1,
     verifiedPatch: row.verified_patch,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -226,10 +225,6 @@ export function queryLineups(params: LineupQueryParams): LineupListResponse {
     baseValues.push(params.grenade.toLowerCase());
   }
 
-  if (params.favorites) {
-    baseClauses.push("l.is_favorite = 1");
-  }
-
   // Compute per-map counts for the active non-map filter set
   const countWhereSql =
     baseClauses.length > 0 ? `WHERE ${baseClauses.join(" AND ")}` : "";
@@ -258,15 +253,13 @@ export function queryLineups(params: LineupQueryParams): LineupListResponse {
   const itemWhereSql =
     itemClauses.length > 0 ? `WHERE ${itemClauses.join(" AND ")}` : "";
 
-  let orderSql = "ORDER BY l.is_favorite DESC, l.id DESC";
+  let orderSql = "ORDER BY l.created_at DESC, l.id DESC";
   if (params.sort === "title") {
     orderSql = "ORDER BY l.title ASC, l.id DESC";
-  } else if (params.sort === "favorites") {
-    orderSql = "ORDER BY l.is_favorite DESC, l.created_at DESC, l.id DESC";
   } else if (params.sort === "newest") {
     orderSql = "ORDER BY l.created_at DESC, l.id DESC";
   } else if (ftsQuery) {
-    orderSql = "ORDER BY bm25(lineups_fts), l.is_favorite DESC, l.id DESC";
+    orderSql = "ORDER BY bm25(lineups_fts), l.id DESC";
   }
 
   const rows = db
@@ -354,7 +347,6 @@ export interface UpdateLineupInput {
   clipFilename?: string;
   posterFilename?: string | null;
   durationSec?: number;
-  isFavorite?: boolean;
   verifiedPatch?: string;
 }
 
@@ -381,7 +373,6 @@ export function updateLineup(
       clip_filename = ?,
       poster_filename = ?,
       duration_sec = ?,
-      is_favorite = ?,
       verified_patch = ?,
       updated_at = datetime('now')
     WHERE id = ?`
@@ -413,13 +404,6 @@ export function updateLineup(
     patch.durationSec !== undefined && Number.isFinite(patch.durationSec)
       ? Number(patch.durationSec)
       : existing.durationSec,
-    patch.isFavorite !== undefined
-      ? patch.isFavorite
-        ? 1
-        : 0
-      : existing.isFavorite
-        ? 1
-        : 0,
     patch.verifiedPatch !== undefined
       ? patch.verifiedPatch.trim()
       : existing.verifiedPatch,

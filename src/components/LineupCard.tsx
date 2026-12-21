@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Star, Play, ArrowRight } from "lucide-react";
+import { Play, ArrowRight } from "lucide-react";
 import type { Lineup } from "@/lib/types";
 import { GRENADE_BY_ID, MAP_BY_ID } from "@/lib/constants";
 import { getMediaUrl } from "@/lib/media";
@@ -10,7 +10,6 @@ interface LineupCardProps {
   lineup: Lineup;
   index: number;
   onOpen: (lineup: Lineup) => void;
-  onToggleFavorite: (lineup: Lineup) => void;
 }
 
 function formatDuration(sec: number): string {
@@ -24,7 +23,6 @@ export function LineupCard({
   lineup,
   index,
   onOpen,
-  onToggleFavorite,
 }: LineupCardProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isHovering, setIsHovering] = useState(false);
@@ -131,7 +129,10 @@ export function LineupCard({
             />
             {mapInfo?.label || lineup.map}
           </span>
-          <span className="rounded-md border border-brand-500/25 bg-slate-950/85 px-1.5 py-0.5 font-mono text-[10px] text-brand-300">
+          <span
+            title={lineup.throwType}
+            className="max-w-[65%] truncate rounded-md border border-brand-500/25 bg-slate-950/85 px-1.5 py-0.5 font-mono text-[10px] text-brand-300"
+          >
             {lineup.throwType}
           </span>
         </div>
@@ -146,27 +147,6 @@ export function LineupCard({
             className="line-clamp-2 text-left text-sm font-semibold leading-snug text-white transition hover:text-brand-300 focus:outline-none focus-visible:underline"
           >
             {lineup.title}
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleFavorite(lineup);
-            }}
-            aria-label={
-              lineup.isFavorite ? "Remove from saved lineups" : "Save lineup"
-            }
-            aria-pressed={lineup.isFavorite}
-            className={`shrink-0 rounded-md p-1 transition ${
-              lineup.isFavorite
-                ? "text-amber-400 hover:bg-amber-500/10"
-                : "text-slate-500 hover:bg-slate-800 hover:text-slate-200"
-            }`}
-          >
-            <Star
-              className={`h-4 w-4 ${lineup.isFavorite ? "fill-amber-400" : ""}`}
-            />
           </button>
         </div>
 
