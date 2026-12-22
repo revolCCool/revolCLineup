@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Play, ArrowRight } from "lucide-react";
 import type { Lineup } from "@/lib/types";
 import { GRENADE_BY_ID, MAP_BY_ID } from "@/lib/constants";
@@ -25,7 +25,10 @@ export function LineupCard({
   onOpen,
 }: LineupCardProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const isHoveringRef = useRef(false);
   const [isHovering, setIsHovering] = useState(false);
+  const [hasHovered, setHasHovered] = useState(false);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
 
   const mapInfo = MAP_BY_ID[lineup.map];
   const utilInfo = GRENADE_BY_ID[lineup.grenade];
@@ -33,27 +36,45 @@ export function LineupCard({
   const posterUrl = getMediaUrl(lineup.posterFilename);
   const shouldLazyLoad = index >= 4;
 
-  const handleMouseEnter = () => {
-    setIsHovering(true);
+  const stopPreview = () => {
+    isHoveringRef.current = false;
+    setIsHovering(false);
+    setIsVideoPlaying(false);
     const v = videoRef.current;
     if (!v) return;
+    v.pause();
+    v.currentTime = 0;
+  };
+
+  useEffect(() => {
+    if (!isHovering || !hasHovered) return;
+    const v = videoRef.current;
+    if (!v) return;
+    v.currentTime = 0;
+    v.play().catch(() => {
+      // Ignore autoplay rejections
+    });
+  }, [isHovering, hasHovered]);
+
+  const handleMouseEnter = () => {
     if (
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       return;
     }
-    v.play().catch(() => {
-      // Ignore autoplay rejections
-    });
+    isHoveringRef.current = true;
+    setIsHovering(true);
+    setHasHovered(true);
   };
 
   const handleMouseLeave = () => {
-    setIsHovering(false);
-    const v = videoRef.current;
-    if (!v) return;
-    v.pause();
-    v.currentTime = 0;
+    stopPreview();
+  };
+
+  const handleOpen = () => {
+    stopPreview();
+    onOpen(lineup);
   };
 
   return (
@@ -65,23 +86,71 @@ export function LineupCard({
       {/* Video Preview Area */}
       <button
         type="button"
-        onClick={() => onOpen(lineup)}
+        onClick={handleOpen}
         className="relative aspect-video w-full overflow-hidden bg-slate-950 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
         aria-label={`Play clip: ${lineup.title}`}
       >
-        <video
-          ref={videoRef}
-          src={clipUrl}
-          poster={posterUrl}
-          width={640}
-          height={360}
-          muted
-          loop
-          playsInline
-          preload={shouldLazyLoad ? "none" : "metadata"}
-          {...(shouldLazyLoad ? ({ loading: "lazy" } as Record<string, string>) : {})}
-          className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.02]"
-        />
+        {posterUrl ? (
+          <>
+            <img
+              src={posterUrl}
+              alt=""
+              width={640}
+              height={360}
+              decoding="async"
+              {...(shouldLazyLoad ? { loading: "lazy" } : {})}
+              className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.02]"
+            />
+            {hasHovered && (
+              <video
+                ref={videoRef}
+                src={clipUrl}
+                width={640}
+                height={360}
+                muted
+                loop
+                playsInline
+                preload="auto"
+                onPlaying={(e) => {
+                  if (isHoveringRef.current) {
+                    setIsVideoPlaying(true);
+                  } else {
+                    e.currentTarget.pause();
+                    e.currentTarget.currentTime = 0;
+                    setIsVideoPlaying(false);
+                  }
+                }}
+                onPause={() => setIsVideoPlaying(false)}
+                className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition duration-200 group-hover:scale-[1.02] ${
+                  isHovering && isVideoPlaying ? "opacity-100" : "opacity-0"
+                }`}
+              />
+            )}
+          </>
+        ) : (
+          <video
+            ref={videoRef}
+            src={clipUrl}
+            width={640}
+            height={360}
+            muted
+            loop
+            playsInline
+            preload={shouldLazyLoad ? "none" : "metadata"}
+            {...(shouldLazyLoad ? ({ loading: "lazy" } as Record<string, string>) : {})}
+            onPlaying={(e) => {
+              if (isHoveringRef.current) {
+                setIsVideoPlaying(true);
+              } else {
+                e.currentTarget.pause();
+                e.currentTarget.currentTime = 0;
+                setIsVideoPlaying(false);
+              }
+            }}
+            onPause={() => setIsVideoPlaying(false)}
+            className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.02]"
+          />
+        )}
 
         {/* Top Badges */}
         <div className="pointer-events-none absolute inset-x-2 top-2 flex items-center justify-between gap-2">
@@ -112,7 +181,7 @@ export function LineupCard({
         {/* Center Play Indicator */}
         <div
           className={`pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20 transition-opacity ${
-            isHovering ? "opacity-0" : "opacity-0 group-hover:opacity-100"
+            isVideoPlaying ? "opacity-0" : "opacity-0 group-hover:opacity-100"
           }`}
         >
           <span className="flex h-11 w-11 items-center justify-center rounded-full border border-brand-400/50 bg-slate-950/85 text-brand-400 shadow-lg">
@@ -143,7 +212,7 @@ export function LineupCard({
         <div className="flex items-start justify-between gap-2">
           <button
             type="button"
-            onClick={() => onOpen(lineup)}
+            onClick={handleOpen}
             className="line-clamp-2 text-left text-sm font-semibold leading-snug text-white transition hover:text-brand-300 focus:outline-none focus-visible:underline"
           >
             {lineup.title}
