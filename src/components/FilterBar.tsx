@@ -1,4 +1,10 @@
-import type { RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import {
   Search,
   Plus,
@@ -6,6 +12,8 @@ import {
   RotateCcw,
   Crosshair,
   ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import {
   CS2_MAPS,
@@ -51,6 +59,51 @@ export function FilterBar({
   onResetFilters,
   onAddClick,
 }: FilterBarProps) {
+  const mapStripRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateMapScroll = useCallback(() => {
+    const el = mapStripRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 1);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+  }, []);
+
+  useEffect(() => {
+    const el = mapStripRef.current;
+    if (!el) return;
+
+    updateMapScroll();
+
+    const onScroll = () => updateMapScroll();
+    const onWheel = (e: WheelEvent) => {
+      if (
+        el.scrollWidth > el.clientWidth &&
+        Math.abs(e.deltaY) > Math.abs(e.deltaX) &&
+        e.deltaY !== 0
+      ) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    };
+
+    const observer = new ResizeObserver(() => updateMapScroll());
+    observer.observe(el);
+    el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("wheel", onWheel, { passive: false });
+
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, [updateMapScroll, mapCounts]);
+
+  const scrollMapStrip = (dir: -1 | 1) => {
+    mapStripRef.current?.scrollBy({ left: dir * 200, behavior: "smooth" });
+  };
+
   return (
     <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-900/90 backdrop-blur">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
@@ -115,50 +168,95 @@ export function FilterBar({
         </div>
 
         {/* Map Tabs */}
-        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-2.5">
-          <button
-            type="button"
-            onClick={() => onMapChange("all")}
-            className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-              map === "all"
-                ? "bg-brand-500/15 text-brand-300 ring-1 ring-brand-500/40"
-                : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
-            }`}
-          >
-            All Maps{" "}
-            <span className="ml-1 font-mono text-[10px] tabular-nums opacity-75">
-              {mapCounts.all ?? 0}
-            </span>
-          </button>
-
-          {CS2_MAPS.map((m) => {
-            const count = mapCounts[m.id] ?? 0;
-            const active = map === m.id;
-            return (
+        <div className="relative flex min-w-0 items-center pb-1.5">
+          {canScrollLeft && (
+            <div className="inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-slate-900 via-slate-900/95 to-transparent pr-3 pb-1.5 absolute">
               <button
-                key={m.id}
                 type="button"
-                onClick={() => onMapChange(m.id)}
-                className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                  active
-                    ? "bg-slate-800/90 text-white ring-1"
-                    : count > 0
-                      ? "text-slate-300 hover:bg-slate-800/60 hover:text-white"
-                      : "text-slate-500 hover:bg-slate-800/60 hover:text-slate-300"
-                }`}
-                style={active ? { borderColor: m.accent, boxShadow: `0 0 0 1px ${m.accent}80` } : undefined}
+                onClick={() => scrollMapStrip(-1)}
+                aria-label="Scroll maps left"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-slate-950/90 text-slate-300 shadow-sm transition hover:border-brand-500/50 hover:text-white"
               >
-                <span
-                  className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: m.accent, opacity: count > 0 || active ? 1 : 0.4 }}
-                />
-                {m.label}
-                <span className="ml-1.5 font-mono text-[10px] tabular-nums opacity-70">
-                  {count}
-                </span>
+                <ChevronLeft className="h-3.5 w-3.5" />
               </button>
-            );
-          })}
+            </div>
+          )}
+
+          <div
+            ref={mapStripRef}
+            className="map-scroller flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5 pb-1.5"
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                onMapChange("all");
+                e.currentTarget.scrollIntoView({
+                  behavior: "smooth",
+                  block: "nearest",
+                  inline: "nearest",
+                });
+              }}
+              className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                map === "all"
+                  ? "bg-brand-500/15 text-brand-300 ring-1 ring-brand-500/40"
+                  : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
+              }`}
+            >
+              All Maps{" "}
+              <span className="ml-1 font-mono text-[10px] tabular-nums opacity-75">
+                {mapCounts.all ?? 0}
+              </span>
+            </button>
+
+            {CS2_MAPS.map((m) => {
+              const count = mapCounts[m.id] ?? 0;
+              const active = map === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={(e) => {
+                    onMapChange(m.id);
+                    e.currentTarget.scrollIntoView({
+                      behavior: "smooth",
+                      block: "nearest",
+                      inline: "nearest",
+                    });
+                  }}
+                  className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                    active
+                      ? "bg-slate-800/90 text-white ring-1"
+                      : count > 0
+                        ? "text-slate-300 hover:bg-slate-800/60 hover:text-white"
+                        : "text-slate-500 hover:bg-slate-800/60 hover:text-slate-300"
+                  }`}
+                  style={active ? { borderColor: m.accent, boxShadow: `0 0 0 1px ${m.accent}80` } : undefined}
+                >
+                  <span
+                    className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: m.accent, opacity: count > 0 || active ? 1 : 0.4 }}
+                  />
+                  {m.label}
+                  <span className="ml-1.5 font-mono text-[10px] tabular-nums opacity-70">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {canScrollRight && (
+            <div className="inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-slate-900 via-slate-900/95 to-transparent pb-1.5 pl-3 absolute">
+              <button
+                type="button"
+                onClick={() => scrollMapStrip(1)}
+                aria-label="Scroll maps right"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-slate-950/90 text-slate-300 shadow-sm transition hover:border-brand-500/50 hover:text-white"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Utility / Side / Sort Strip */}

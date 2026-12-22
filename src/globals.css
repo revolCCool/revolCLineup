@@ -88,12 +88,31 @@ dialog[open] {
   display: block;
 }
 
-/* Subtle horizontal scrollbar for map strip */
-.no-scrollbar {
-  scrollbar-width: none;
+/* Subtle thin horizontal scrollbar for map strip */
+.map-scroller {
+  --scrollbar-thumb: #475569;
+  --scrollbar-track: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
+
+@supports not (scrollbar-color: auto) {
+  .map-scroller {
+    scrollbar-width: auto;
+  }
+
+  .map-scroller::-webkit-scrollbar {
+    height: 6px;
+  }
+
+  .map-scroller::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+
+  .map-scroller::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
 }
 
 /* Accessible visually-hidden utility for polite live region */
