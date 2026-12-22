@@ -3,11 +3,12 @@
 /.pnp
 .pnp.js
 
-# next.js
-/.next/
-/out/
+# vite / tauri build outputs
+/dist
+/src-tauri/target
+/src-tauri/gen
 
-# local database & clips
+# local database & clips (bundled copy at /src-tauri/resources/lineups.db is tracked)
 /data/lineups.db*
 /data/clips/*
 !/data/.gitkeep
@@ -24,4 +25,3 @@ npm-debug.log*
 !.env.example
 .vercel
 *.tsbuildinfo
-next-env.d.ts

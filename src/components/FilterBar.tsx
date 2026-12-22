@@ -1,5 +1,3 @@
-"use client";
-
 import type { RefObject } from "react";
 import {
   Search,
@@ -67,7 +65,7 @@ export function FilterBar({
                 CS2 LINEUPS
               </div>
               <div className="font-mono text-[10px] tracking-widest text-brand-400 uppercase">
-                Local Vault
+                Desktop Vault · Alt+L
               </div>
             </div>
           </div>

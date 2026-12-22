@@ -1,7 +1,7 @@
-"use client";
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { Crosshair, Plus } from "lucide-react";
+import { deleteLineup, queryLineups } from "@/lib/api";
 import type { Lineup, LineupListResponse } from "@/lib/types";
 import type { SortOption } from "@/lib/constants";
 import { FilterBar } from "./FilterBar";
@@ -56,24 +56,15 @@ export function LineupAggregator({
   );
 
   const fetchLineups = useCallback(async () => {
-    const params = new URLSearchParams();
-    if (q.trim()) params.set("q", q.trim());
-    if (map !== "all") params.set("map", map);
-    if (side !== "all") params.set("side", side);
-    if (grenade !== "all") params.set("grenade", grenade);
-    if (sort !== "newest") params.set("sort", sort);
-
-    const qs = params.toString();
-    const nextUrl = qs ? `/?${qs}` : "/";
-    window.history.replaceState(null, "", nextUrl);
-
     setLoading(true);
     try {
-      const res = await fetch(`/api/lineups${qs ? `?${qs}` : ""}`, {
-        cache: "no-store",
+      const data = await queryLineups({
+        q: q.trim() || undefined,
+        map,
+        side,
+        grenade,
+        sort,
       });
-      if (!res.ok) return;
-      const data = (await res.json()) as LineupListResponse;
       setItems(data.items);
       setTotal(data.total);
       setMapCounts(data.mapCounts);
@@ -81,6 +72,28 @@ export function LineupAggregator({
       setLoading(false);
     }
   }, [q, map, side, grenade, sort]);
+
+  // Listen for global Alt+L shortcut focus event from Tauri backend
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+
+    listen("focus-search", () => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    }).then((fn) => {
+      if (disposed) {
+        fn();
+      } else {
+        unlisten = fn;
+      }
+    });
+
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
 
   // Debounce search text queries; fetch immediately on filter changes
   useEffect(() => {
@@ -128,11 +141,9 @@ export function LineupAggregator({
   }, [activeLineup, formOpen, q]);
 
   const handleDelete = async (lineup: Lineup) => {
-    const res = await fetch(`/api/lineups/${lineup.id}`, { method: "DELETE" });
-    if (res.ok) {
-      setActiveLineup(null);
-      await fetchLineups();
-    }
+    await deleteLineup(lineup.id);
+    setActiveLineup(null);
+    await fetchLineups();
   };
 
   const handleResetFilters = () => {

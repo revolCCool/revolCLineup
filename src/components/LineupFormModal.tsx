@@ -1,7 +1,6 @@
-"use client";
-
 import { useEffect, useRef, useState } from "react";
 import { X, Upload, Camera, Loader2 } from "lucide-react";
+import { createLineup, saveLocalMedia, updateLineup } from "@/lib/api";
 import type { Lineup } from "@/lib/types";
 import {
   CLICK_TYPES,
@@ -245,51 +244,6 @@ export function LineupFormModal({
     }
   };
 
-  const requestPresign = async (
-    file: File | Blob,
-    filename: string,
-    kind: "clip" | "poster"
-  ): Promise<
-    | { mode: "local" }
-    | { mode: "r2"; key: string; uploadUrl: string; contentType: string }
-  > => {
-    const res = await fetch("/api/uploads/presign", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ filename, size: file.size, kind }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || "Failed to initialize upload.");
-    }
-    if (data.mode === "local") {
-      return { mode: "local" };
-    }
-    return {
-      mode: "r2",
-      key: data.key as string,
-      uploadUrl: data.uploadUrl as string,
-      contentType: data.contentType as string,
-    };
-  };
-
-  const uploadToR2 = async (
-    file: File | Blob,
-    uploadUrl: string,
-    contentType: string
-  ) => {
-    const putRes = await fetch(uploadUrl, {
-      method: "PUT",
-      headers: { "Content-Type": contentType },
-      body: file,
-    });
-    if (!putRes.ok) {
-      throw new Error(
-        `Upload to Cloudflare R2 failed (HTTP ${putRes.status}). Check your R2 bucket CORS rules.`
-      );
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSubmitError(null);
@@ -302,9 +256,6 @@ export function LineupFormModal({
     setSubmitting(true);
     setUploadStatus(null);
     try {
-      const url = editing ? `/api/lineups/${editing.id}` : "/api/lineups";
-      const method = editing ? "PATCH" : "POST";
-
       const metadata = {
         title: title.trim(),
         map,
@@ -324,127 +275,51 @@ export function LineupFormModal({
         durationSec: durationSec || 0,
       };
 
-      // Fast path: metadata-only edit
-      if (!clipFile && !posterBlob && editing) {
-        setUploadStatus("Saving...");
-        const res = await fetch(url, {
-          method,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(metadata),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || "Failed to save lineup.");
-        }
-        onSaved(data as Lineup);
-        dialogRef.current?.close();
-        return;
-      }
-
-      // Check upload mode using the primary file
-      const primaryFile = clipFile ?? posterBlob!;
-      const primaryName = clipFile ? clipFile.name : "poster.jpg";
-      const primaryKind: "clip" | "poster" = clipFile ? "clip" : "poster";
-
-      setUploadStatus("Preparing upload...");
-      const primaryPresign = await requestPresign(
-        primaryFile,
-        primaryName,
-        primaryKind
-      );
-
-      if (primaryPresign.mode === "r2") {
-        let clipKey: string | undefined;
-        let posterKey: string | undefined;
-
-        if (clipFile) {
-          setUploadStatus("Uploading clip to R2...");
-          await uploadToR2(
-            clipFile,
-            primaryPresign.uploadUrl,
-            primaryPresign.contentType
-          );
-          clipKey = primaryPresign.key;
-
-          if (posterBlob) {
-            setUploadStatus("Uploading poster to R2...");
-            const posterPresign = await requestPresign(
-              posterBlob,
-              "poster.jpg",
-              "poster"
-            );
-            if (posterPresign.mode === "r2") {
-              await uploadToR2(
-                posterBlob,
-                posterPresign.uploadUrl,
-                posterPresign.contentType
-              );
-              posterKey = posterPresign.key;
-            }
-          }
-        } else if (posterBlob) {
-          setUploadStatus("Uploading poster to R2...");
-          await uploadToR2(
-            posterBlob,
-            primaryPresign.uploadUrl,
-            primaryPresign.contentType
-          );
-          posterKey = primaryPresign.key;
-        }
-
-        setUploadStatus("Saving lineup...");
-        const payload: Record<string, unknown> = { ...metadata };
-        if (clipKey) payload.clipFilename = clipKey;
-        if (posterKey) payload.posterFilename = posterKey;
-
-        const res = await fetch(url, {
-          method,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || "Failed to save lineup.");
-        }
-
-        onSaved(data as Lineup);
-        dialogRef.current?.close();
-        return;
-      }
-
-      // Local disk fallback
-      setUploadStatus("Uploading...");
-      const fd = new FormData();
-      fd.set("title", metadata.title);
-      fd.set("map", metadata.map);
-      fd.set("side", metadata.side);
-      fd.set("grenade", metadata.grenade);
-      fd.set("fromCallout", metadata.fromCallout);
-      fd.set("toCallout", metadata.toCallout);
-      fd.set("throwType", metadata.throwType);
-      fd.set("tags", tags);
-      fd.set("notes", metadata.notes);
-      fd.set("setpos", metadata.setpos);
-      fd.set("verifiedPatch", metadata.verifiedPatch);
-      fd.set("durationSec", String(metadata.durationSec));
+      let clipFilename: string | undefined;
+      let posterFilename: string | undefined;
 
       if (clipFile) {
-        fd.set("clip", clipFile);
+        setUploadStatus("Saving clip locally...");
+        const bytes = new Uint8Array(await clipFile.arrayBuffer());
+        clipFilename = await saveLocalMedia({
+          filename: clipFile.name || "clip.mp4",
+          kind: "clip",
+          bytes,
+        });
       }
+
       if (posterBlob) {
-        fd.set("poster", new File([posterBlob], "poster.jpg", { type: "image/jpeg" }));
+        setUploadStatus("Saving poster locally...");
+        const bytes = new Uint8Array(await posterBlob.arrayBuffer());
+        posterFilename = await saveLocalMedia({
+          filename: "poster.jpg",
+          kind: "poster",
+          bytes,
+        });
       }
 
-      const res = await fetch(url, { method, body: fd });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to save lineup.");
+      setUploadStatus("Saving lineup...");
+      let saved: Lineup;
+      if (editing) {
+        saved = await updateLineup(editing.id, {
+          ...metadata,
+          ...(clipFilename ? { clipFilename } : {}),
+          ...(posterFilename ? { posterFilename } : {}),
+        });
+      } else {
+        saved = await createLineup({
+          ...metadata,
+          clipFilename: clipFilename!,
+          posterFilename: posterFilename ?? null,
+        });
       }
 
-      onSaved(data as Lineup);
+      onSaved(saved);
       dialogRef.current?.close();
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Failed to save lineup.");
+      setSubmitError(
+        err instanceof Error ? err.message : "Failed to save lineup."
+      );
     } finally {
       setSubmitting(false);
       setUploadStatus(null);
@@ -564,8 +439,8 @@ export function LineupFormModal({
               )}
             </div>
           ) : (
-            <div className="flex h-24 items-center justify-center rounded-xl border border-slate-800/80 bg-slate-900/70 text-xs text-slate-400">
-              Select an MP4, WebM, or MOV clip (up to 100 MB, stored on Cloudflare R2)
+            <div className="flex h-24 items-center justify-center rounded-xl border border-slate-800/80 bg-slate-900/70 px-3 text-center text-xs text-slate-400">
+              Select an MP4, WebM, or MOV clip (up to 100 MB, saved locally in your desktop vault)
             </div>
           )}
         </div>
@@ -875,7 +750,7 @@ export function LineupFormModal({
               ? uploadStatus || "Saving..."
               : editing
                 ? "Save Changes"
-                : "Upload & Save"}
+                : "Save Lineup"}
           </button>
         </div>
       </form>

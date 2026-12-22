@@ -2,32 +2,38 @@
   "name": "cs2-lineup-aggregator",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "next lint",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "npm run db:prepare && tauri build",
+    "db:prepare": "node scripts/prepare-db.mjs",
     "seed": "node scripts/seed.mjs",
     "r2:sync": "node scripts/r2-sync.mjs",
     "r2:cors": "node scripts/r2-sync.mjs --cors"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1194.0",
-    "@aws-sdk/s3-request-presigner": "^3.1194.0",
+    "@fontsource-variable/inter": "^5.2.5",
+    "@fontsource-variable/jetbrains-mono": "^5.2.5",
+    "@tauri-apps/api": "^2",
     "lucide-react": "^0.475.0",
-    "next": "^15.2.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.0.0",
+    "@aws-sdk/client-s3": "^3.1194.0",
+    "@tailwindcss/vite": "^4.0.0",
+    "@tauri-apps/cli": "^2",
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "eslint": "^9.0.0",
-    "eslint-config-next": "^15.2.0",
+    "@vitejs/plugin-react": "^4.3.4",
     "ffmpeg-static": "^5.2.0",
     "tailwindcss": "^4.0.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "vite": "^6.2.0"
   }
 }

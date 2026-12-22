@@ -1,14 +1,29 @@
-const PUBLIC_R2_BASE = (process.env.NEXT_PUBLIC_R2_PUBLIC_URL || "")
+import { convertFileSrc } from "@tauri-apps/api/core";
+
+const DEFAULT_R2_BASE = "https://pub-d1359c366c6b454c83eadfec74d8a1d8.r2.dev";
+
+const PUBLIC_R2_BASE = (
+  import.meta.env.VITE_R2_PUBLIC_URL || DEFAULT_R2_BASE
+)
   .trim()
   .replace(/\/+$/, "");
+
+let localClipsDir = "";
+
+export function setLocalClipsDir(dir: string): void {
+  localClipsDir = dir.trim().replace(/[\\/]+$/, "");
+}
 
 export function getMediaUrl(
   filename: string | null | undefined
 ): string | undefined {
   if (!filename) return undefined;
   if (/^https?:\/\//i.test(filename)) return filename;
-  if (PUBLIC_R2_BASE) {
-    return `${PUBLIC_R2_BASE}/${encodeURIComponent(filename)}`;
+  if (filename.startsWith("local:")) {
+    const key = filename.slice("local:".length);
+    if (!key || !localClipsDir) return undefined;
+    const sep = localClipsDir.includes("\\") ? "\\" : "/";
+    return convertFileSrc(`${localClipsDir}${sep}${key}`);
   }
-  return `/api/clips/${encodeURIComponent(filename)}`;
+  return `${PUBLIC_R2_BASE}/${encodeURIComponent(filename)}`;
 }

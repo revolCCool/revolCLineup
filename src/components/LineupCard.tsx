@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useRef, useState } from "react";
 import { Play, ArrowRight } from "lucide-react";
 import type { Lineup } from "@/lib/types";

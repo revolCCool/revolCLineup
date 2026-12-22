@@ -1,0 +1,23 @@
+[package]
+name = "cs2-lineup-aggregator"
+version = "0.1.0"
+description = "CS2 Lineups — Lightweight desktop utility lineup aggregator"
+authors = ["CS2 Lineups"]
+edition = "2021"
+
+[lib]
+name = "cs2_lineup_aggregator_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-global-shortcut = "2"
