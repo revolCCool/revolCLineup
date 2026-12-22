@@ -25,7 +25,7 @@ export const LineupCard = memo(function LineupCard({
   const mapInfo = MAP_BY_ID[lineup.map];
   const utilInfo = GRENADE_BY_ID[lineup.grenade];
   const posterUrl = getMediaUrl(lineup.posterFilename);
-  const shouldLazyLoad = index >= 8;
+  const shouldLazyLoad = index >= 4;
 
   return (
     <article className="lineup-card group relative flex flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-sm transition-colors duration-150 hover:border-brand-500/60 hover:bg-slate-900/95">

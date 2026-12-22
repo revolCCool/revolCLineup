@@ -16,7 +16,7 @@ export function App() {
 
     async function bootstrap() {
       try {
-        const res = await bootstrapApp({ limit: 24, offset: 0 });
+        const res = await bootstrapApp({ limit: 8, offset: 0 });
         setLocalClipsDir(res.config.localClipsDir);
         if (!cancelled) {
           setInitialData(res.initialData);

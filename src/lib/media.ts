@@ -25,5 +25,6 @@ export function getMediaUrl(
     const sep = localClipsDir.includes("\\") ? "\\" : "/";
     return convertFileSrc(`${localClipsDir}${sep}${key}`);
   }
-  return `${PUBLIC_R2_BASE}/${encodeURIComponent(filename)}`;
+  const url = `${PUBLIC_R2_BASE}/${encodeURIComponent(filename)}`;
+  return /\.(webp|jpe?g|png)$/i.test(filename) ? `${url}?v=3` : url;
 }

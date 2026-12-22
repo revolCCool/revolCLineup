@@ -55,21 +55,39 @@ fn bootstrap_app(
 }
 
 #[cfg(windows)]
-fn suspend_webview(win: &tauri::WebviewWindow) {
+fn set_webview_memory_low(win: &tauri::WebviewWindow, low: bool) {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2_19, ICoreWebView2_3, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
     };
+    use windows_core::Interface;
+
+    let level = if low {
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+    } else {
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+    };
+
+    let _ = win.with_webview(move |wv| unsafe {
+        if let Ok(core) = wv.controller().CoreWebView2() {
+            if let Ok(core19) = core.cast::<ICoreWebView2_19>() {
+                let _ = core19.SetMemoryUsageTargetLevel(level);
+            }
+        }
+    });
+}
+
+#[cfg(windows)]
+fn suspend_webview(win: &tauri::WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
     use webview2_com::TrySuspendCompletedHandler;
     use windows_core::Interface;
 
+    set_webview_memory_low(win, true);
     let _ = win.with_webview(|wv| unsafe {
         let controller = wv.controller();
         let _ = controller.SetIsVisible(false);
         if let Ok(core) = controller.CoreWebView2() {
-            if let Ok(core19) = core.cast::<ICoreWebView2_19>() {
-                let _ = core19
-                    .SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
-            }
             if let Ok(core3) = core.cast::<ICoreWebView2_3>() {
                 let handler = TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(())));
                 let _ = core3.TrySuspend(&handler);
@@ -80,9 +98,7 @@ fn suspend_webview(win: &tauri::WebviewWindow) {
 
 #[cfg(windows)]
 fn resume_webview(win: &tauri::WebviewWindow) {
-    use webview2_com::Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2_19, ICoreWebView2_3, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
-    };
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
     use windows_core::Interface;
 
     let _ = win.with_webview(|wv| unsafe {
@@ -92,13 +108,13 @@ fn resume_webview(win: &tauri::WebviewWindow) {
             if let Ok(core3) = core.cast::<ICoreWebView2_3>() {
                 let _ = core3.Resume();
             }
-            if let Ok(core19) = core.cast::<ICoreWebView2_19>() {
-                let _ = core19
-                    .SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL);
-            }
         }
     });
+    set_webview_memory_low(win, false);
 }
+
+#[cfg(not(windows))]
+fn set_webview_memory_low(_win: &tauri::WebviewWindow, _low: bool) {}
 
 #[cfg(not(windows))]
 fn suspend_webview(_win: &tauri::WebviewWindow) {}
@@ -221,6 +237,13 @@ fn save_local_media(db: State<'_, AppDb>, request: Request<'_>) -> Result<String
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Focused(focused) = event {
+                if let Some(wv) = window.app_handle().get_webview_window(window.label()) {
+                    set_webview_memory_low(&wv, !focused);
+                }
+            }
+        })
         .setup(|app| {
             let db = AppDb::init(app.handle()).map_err(|e| {
                 std::io::Error::new(std::io::ErrorKind::Other, e)

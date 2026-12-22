@@ -9,7 +9,7 @@ import { LineupCard } from "./LineupCard";
 import { ClipPlayerModal } from "./ClipPlayerModal";
 import { LineupFormModal } from "./LineupFormModal";
 
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 8;
 
 interface LineupAggregatorProps {
   initialData: LineupListResponse;
@@ -153,7 +153,7 @@ export function LineupAggregator({
           loadMore();
         }
       },
-      { rootMargin: "320px" }
+      { rootMargin: "120px" }
     );
 
     observer.observe(sentinel);
