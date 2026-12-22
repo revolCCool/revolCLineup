@@ -1,4 +1,6 @@
-use rusqlite::{params_from_iter, types::Value as SqlValue, Connection, OptionalExtension, Row};
+use rusqlite::{
+    params_from_iter, types::Value as SqlValue, Connection, OpenFlags, OptionalExtension, Row,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
@@ -100,6 +102,7 @@ pub struct UpdateLineupInput {
 
 const VALID_MAPS: &[&str] = &[
     "mirage", "inferno", "dust2", "ancient", "anubis", "nuke", "train", "vertigo", "overpass",
+    "cache",
 ];
 const VALID_SIDES: &[&str] = &["T", "CT"];
 const VALID_GRENADES: &[&str] = &["smoke", "flash", "molotov", "he"];
@@ -136,6 +139,11 @@ const SCHEMA_SQL: &str = r#"
     CREATE INDEX IF NOT EXISTS idx_lineups_side ON lineups(side);
     CREATE INDEX IF NOT EXISTS idx_lineups_grenade ON lineups(grenade);
     CREATE INDEX IF NOT EXISTS idx_lineups_favorite ON lineups(is_favorite);
+
+    CREATE TABLE IF NOT EXISTS app_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
 
     CREATE VIRTUAL TABLE IF NOT EXISTS lineups_fts USING fts5(
       title,
@@ -284,6 +292,126 @@ fn validate_lineup_fields(
     Ok(())
 }
 
+fn sync_bundled_catalog(
+    conn: &mut Connection,
+    bundled_path: &Path,
+    db_existed: bool,
+) -> Result<(), String> {
+    let bundled = Connection::open_with_flags(bundled_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| format!("Failed to open bundled DB {}: {e}", bundled_path.display()))?;
+
+    let bundled_count: i64 = bundled
+        .query_row("SELECT COUNT(*) FROM lineups", [], |row| row.get(0))
+        .map_err(|e| format!("Failed to count bundled lineups: {e}"))?;
+
+    if !db_existed {
+        conn.execute(
+            "INSERT INTO app_meta (key, value) VALUES ('bundled_catalog_count', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [bundled_count.to_string()],
+        )
+        .map_err(|e| format!("Failed to store bundled catalog count: {e}"))?;
+        return Ok(());
+    }
+
+    let last_synced: i64 = conn
+        .query_row(
+            "SELECT value FROM app_meta WHERE key = 'bundled_catalog_count'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()
+        .map_err(|e| format!("Failed to read bundled catalog count: {e}"))?
+        .and_then(|s| s.parse::<i64>().ok())
+        .unwrap_or(0);
+
+    if bundled_count <= last_synced {
+        return Ok(());
+    }
+
+    let mut read_stmt = bundled
+        .prepare(
+            "SELECT title, map, side, grenade, from_callout, to_callout, throw_type,
+                    tags, notes, setpos, clip_filename, poster_filename, duration_sec,
+                    is_favorite, verified_patch, created_at, updated_at
+             FROM lineups",
+        )
+        .map_err(|e| format!("Failed to prepare bundled lineup query: {e}"))?;
+
+    let rows = read_stmt
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, String>(4)?,
+                row.get::<_, String>(5)?,
+                row.get::<_, String>(6)?,
+                row.get::<_, String>(7)?,
+                row.get::<_, String>(8)?,
+                row.get::<_, String>(9)?,
+                row.get::<_, String>(10)?,
+                row.get::<_, Option<String>>(11)?,
+                row.get::<_, f64>(12)?,
+                row.get::<_, i64>(13)?,
+                row.get::<_, String>(14)?,
+                row.get::<_, String>(15)?,
+                row.get::<_, String>(16)?,
+            ))
+        })
+        .map_err(|e| format!("Failed to query bundled lineups: {e}"))?;
+
+    let tx = conn
+        .transaction()
+        .map_err(|e| format!("Failed to start catalog sync transaction: {e}"))?;
+
+    let mut exists_stmt = tx
+        .prepare("SELECT 1 FROM lineups WHERE clip_filename = ?1 LIMIT 1")
+        .map_err(|e| format!("Failed to prepare existence check: {e}"))?;
+    let mut insert_stmt = tx
+        .prepare(
+            "INSERT INTO lineups (
+                title, map, side, grenade, from_callout, to_callout, throw_type,
+                tags, notes, setpos, clip_filename, poster_filename, duration_sec,
+                is_favorite, verified_patch, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+        )
+        .map_err(|e| format!("Failed to prepare catalog insert: {e}"))?;
+
+    for row in rows {
+        let r = row.map_err(|e| format!("Failed to read bundled lineup row: {e}"))?;
+        let already_present: bool = exists_stmt
+            .query_row([&r.10], |_| Ok(true))
+            .optional()
+            .map_err(|e| format!("Failed to check existing lineup: {e}"))?
+            .unwrap_or(false);
+        if already_present {
+            continue;
+        }
+        insert_stmt
+            .execute(rusqlite::params![
+                r.0, r.1, r.2, r.3, r.4, r.5, r.6, r.7, r.8, r.9, r.10, r.11, r.12, r.13, r.14,
+                r.15, r.16
+            ])
+            .map_err(|e| format!("Failed to insert bundled lineup {}: {e}", r.10))?;
+    }
+
+    drop(exists_stmt);
+    drop(insert_stmt);
+
+    tx.execute(
+        "INSERT INTO app_meta (key, value) VALUES ('bundled_catalog_count', ?1)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        [bundled_count.to_string()],
+    )
+    .map_err(|e| format!("Failed to update bundled catalog count: {e}"))?;
+
+    tx.commit()
+        .map_err(|e| format!("Failed to commit catalog sync transaction: {e}"))?;
+    Ok(())
+}
+
 impl AppDb {
     pub fn init(app: &AppHandle) -> Result<Self, String> {
         let app_data_dir = app
@@ -298,26 +426,23 @@ impl AppDb {
         fs::create_dir_all(&clips_dir)
             .map_err(|e| format!("Failed to create local clips directory: {e}"))?;
 
-        if !db_path.exists() {
-            let bundled_candidates = [
-                app.path()
-                    .resolve("resources/lineups.db", BaseDirectory::Resource)
-                    .ok(),
-                Some(PathBuf::from("resources/lineups.db")),
-                Some(PathBuf::from("src-tauri/resources/lineups.db")),
-            ];
+        let bundled_path = [
+            app.path()
+                .resolve("resources/lineups.db", BaseDirectory::Resource)
+                .ok(),
+            Some(PathBuf::from("resources/lineups.db")),
+            Some(PathBuf::from("src-tauri/resources/lineups.db")),
+        ]
+        .into_iter()
+        .flatten()
+        .find(|candidate| candidate.is_file());
 
-            let mut copied = false;
-            for candidate in bundled_candidates.into_iter().flatten() {
-                if candidate.is_file() {
-                    fs::copy(&candidate, &db_path)
-                        .map_err(|e| format!("Failed to copy bundled database: {e}"))?;
-                    copied = true;
-                    break;
-                }
-            }
-
-            if !copied {
+        let db_existed = db_path.exists();
+        if !db_existed {
+            if let Some(ref candidate) = bundled_path {
+                fs::copy(candidate, &db_path)
+                    .map_err(|e| format!("Failed to copy bundled database: {e}"))?;
+            } else {
                 eprintln!(
                     "Warning: bundled lineups.db not found; creating an empty database at {}",
                     db_path.display()
@@ -325,10 +450,16 @@ impl AppDb {
             }
         }
 
-        let conn = Connection::open(&db_path)
+        let mut conn = Connection::open(&db_path)
             .map_err(|e| format!("Failed to open SQLite database: {e}"))?;
         conn.execute_batch(SCHEMA_SQL)
             .map_err(|e| format!("Failed to initialize SQLite schema: {e}"))?;
+
+        if let Some(ref candidate) = bundled_path {
+            if let Err(err) = sync_bundled_catalog(&mut conn, candidate, db_existed) {
+                eprintln!("Warning: failed to sync bundled catalog: {err}");
+            }
+        }
 
         Ok(Self {
             conn: Mutex::new(conn),

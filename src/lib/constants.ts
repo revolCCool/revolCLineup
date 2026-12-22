@@ -7,7 +7,8 @@ export type CS2MapId =
   | "nuke"
   | "train"
   | "vertigo"
-  | "overpass";
+  | "overpass"
+  | "cache";
 
 export interface CS2MapInfo {
   id: CS2MapId;
@@ -26,6 +27,7 @@ export const CS2_MAPS: CS2MapInfo[] = [
   { id: "train", label: "Train", shortCode: "TRN", accent: "#a78bfa" },
   { id: "vertigo", label: "Vertigo", shortCode: "VRT", accent: "#f472b6" },
   { id: "overpass", label: "Overpass", shortCode: "OVP", accent: "#2dd4bf" },
+  { id: "cache", label: "Cache", shortCode: "CCH", accent: "#84cc16" },
 ];
 
 export const MAP_BY_ID: Record<string, CS2MapInfo> = Object.fromEntries(
