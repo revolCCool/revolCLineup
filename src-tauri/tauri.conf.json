@@ -20,7 +20,7 @@
         "minHeight": 560,
         "center": true,
         "backgroundColor": "#020617",
-        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu-shader-disk-cache --renderer-process-limit=1 --js-flags=--max-old-space-size=96"
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu-shader-disk-cache --renderer-process-limit=1 --js-flags=--max-old-space-size=96 --force-gpu-mem-discardable-limit-mb=48 --force-gpu-mem-available-mb=96"
       }
     ],
     "security": {

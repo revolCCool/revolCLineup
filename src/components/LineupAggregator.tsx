@@ -5,7 +5,7 @@ import { deleteLineup, queryLineups } from "@/lib/api";
 import type { Lineup, LineupListResponse } from "@/lib/types";
 import type { SortOption } from "@/lib/constants";
 import { FilterBar } from "./FilterBar";
-import { LineupCard } from "./LineupCard";
+import { VirtualLineupGrid } from "./VirtualLineupGrid";
 import { ClipPlayerModal } from "./ClipPlayerModal";
 import { LineupFormModal } from "./LineupFormModal";
 
@@ -27,7 +27,6 @@ export function LineupAggregator({
   initialParams,
 }: LineupAggregatorProps) {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const firstRenderRef = useRef(true);
   const requestSeqRef = useRef(0);
 
@@ -79,6 +78,7 @@ export function LineupAggregator({
       setTotal(data.total);
       setHasMore(data.hasMore);
       setMapCounts(data.mapCounts);
+      window.scrollTo({ top: 0 });
     } finally {
       if (seq === requestSeqRef.current) {
         setLoading(false);
@@ -141,24 +141,6 @@ export function LineupAggregator({
       for (const fn of unlisteners) fn();
     };
   }, []);
-
-  // Automatically load next page as user scrolls near the bottom
-  useEffect(() => {
-    const sentinel = loadMoreRef.current;
-    if (!sentinel || !hasMore || loading) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          loadMore();
-        }
-      },
-      { rootMargin: "120px" }
-    );
-
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasMore, loading, loadMore]);
 
   // Debounce search text queries (30ms for local SQLite FTS5); fetch immediately on filter changes
   useEffect(() => {
@@ -245,40 +227,15 @@ export function LineupAggregator({
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {items.length > 0 ? (
-          <>
-            <div
-              className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 transition-opacity ${
-                loading ? "opacity-70" : "opacity-100"
-              }`}
-            >
-              {items.map((lineup, idx) => (
-                <LineupCard
-                  key={lineup.id}
-                  lineup={lineup}
-                  index={idx}
-                  onOpen={setActiveLineup}
-                />
-              ))}
-            </div>
-
-            {hasMore && (
-              <div
-                ref={loadMoreRef}
-                className="mt-6 flex justify-center pb-4"
-              >
-                <button
-                  type="button"
-                  disabled={loadingMore}
-                  onClick={loadMore}
-                  className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 text-xs font-semibold text-slate-200 transition hover:border-brand-500/50 hover:text-white disabled:opacity-60"
-                >
-                  {loadingMore
-                    ? "Loading more..."
-                    : `Load more (${Math.max(0, total - items.length)} remaining)`}
-                </button>
-              </div>
-            )}
-          </>
+          <VirtualLineupGrid
+            items={items}
+            total={total}
+            hasMore={hasMore}
+            loading={loading}
+            loadingMore={loadingMore}
+            onOpen={setActiveLineup}
+            onLoadMore={loadMore}
+          />
         ) : (
           <div className="mx-auto mt-12 flex max-w-md flex-col items-center rounded-3xl border border-slate-800 bg-slate-900 px-6 py-12 text-center shadow-2xl">
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-500/25 bg-slate-950/90 text-brand-400">

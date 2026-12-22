@@ -48,11 +48,6 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
-.lineup-card {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 320px;
-}
-
 /* Scope display layout to [open] so closed dialogs stay hidden */
 dialog {
   color: var(--text-primary);

@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useEffect, useRef } from "react";
 import { Play, ArrowRight } from "lucide-react";
 import type { Lineup } from "@/lib/types";
 import { GRENADE_BY_ID, MAP_BY_ID } from "@/lib/constants";
@@ -22,26 +22,37 @@ export const LineupCard = memo(function LineupCard({
   index,
   onOpen,
 }: LineupCardProps) {
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const mapInfo = MAP_BY_ID[lineup.map];
   const utilInfo = GRENADE_BY_ID[lineup.grenade];
   const posterUrl = getMediaUrl(lineup.posterFilename);
   const shouldLazyLoad = index >= 4;
 
+  // Release image element reference immediately when card scrolls out of the virtual window
+  useEffect(() => {
+    return () => {
+      if (imgRef.current) {
+        imgRef.current.src = "";
+      }
+    };
+  }, []);
+
   return (
-    <article className="lineup-card group relative flex flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-sm transition-colors duration-150 hover:border-brand-500/60 hover:bg-slate-900/95">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-sm transition-colors duration-150 hover:border-brand-500/60 hover:bg-slate-900/95">
       {/* Thumbnail Area (Click to play — zero hover video decoding) */}
       <button
         type="button"
         onClick={() => onOpen(lineup)}
-        className="relative aspect-[4/3] w-full overflow-hidden bg-slate-950 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+        className="relative aspect-video w-full shrink-0 overflow-hidden bg-slate-950 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
         aria-label={`Play clip: ${lineup.title}`}
       >
         {posterUrl ? (
           <img
+            ref={imgRef}
             src={posterUrl}
             alt=""
             width={640}
-            height={480}
+            height={360}
             decoding="async"
             loading={shouldLazyLoad ? "lazy" : "eager"}
             className="h-full w-full object-cover"
@@ -109,19 +120,17 @@ export const LineupCard = memo(function LineupCard({
         </div>
       </button>
 
-      {/* Card Body */}
-      <div className="flex flex-1 flex-col gap-2 p-3">
-        <div className="flex items-start justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => onOpen(lineup)}
-            className="line-clamp-2 text-left text-sm font-semibold leading-snug text-white transition hover:text-brand-300 focus:outline-none focus-visible:underline"
-          >
-            {lineup.title}
-          </button>
-        </div>
+      {/* Fixed-height Card Body for exact row virtualization */}
+      <div className="flex h-[120px] flex-col gap-1.5 overflow-hidden p-3">
+        <button
+          type="button"
+          onClick={() => onOpen(lineup)}
+          className="line-clamp-2 h-10 text-left text-sm font-semibold leading-snug text-white transition hover:text-brand-300 focus:outline-none focus-visible:underline"
+        >
+          {lineup.title}
+        </button>
 
-        <div className="flex items-center gap-1.5 text-xs text-slate-400">
+        <div className="flex h-4 items-center gap-1.5 text-xs text-slate-400">
           <span className="truncate font-medium text-slate-300">
             {lineup.fromCallout}
           </span>
@@ -131,18 +140,16 @@ export const LineupCard = memo(function LineupCard({
           </span>
         </div>
 
-        {lineup.tags.length > 0 && (
-          <div className="mt-auto flex flex-wrap gap-1 pt-1">
-            {lineup.tags.slice(0, 3).map((tag) => (
-              <span
-                key={tag}
-                className="rounded-md bg-slate-950/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 ring-1 ring-slate-800"
-              >
-                #{tag}
-              </span>
-            ))}
-          </div>
-        )}
+        <div className="mt-auto flex h-6 flex-wrap gap-1 overflow-hidden pt-0.5">
+          {lineup.tags.slice(0, 3).map((tag) => (
+            <span
+              key={tag}
+              className="rounded-md bg-slate-950/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 ring-1 ring-slate-800"
+            >
+              #{tag}
+            </span>
+          ))}
+        </div>
       </div>
     </article>
   );
