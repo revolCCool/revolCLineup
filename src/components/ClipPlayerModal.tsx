@@ -88,10 +88,30 @@ export function ClipPlayerModal({
           setIsPlaying(false);
         }
       }
-    } else if (dialog.open) {
-      dialog.close();
+    } else {
+      const v = videoRef.current;
+      if (v) {
+        v.pause();
+        v.removeAttribute("src");
+        v.load();
+      }
+      if (dialog.open) {
+        dialog.close();
+      }
     }
   }, [lineup]);
+
+  // Explicitly release video decoder/buffer on unmount
+  useEffect(() => {
+    return () => {
+      const v = videoRef.current;
+      if (v) {
+        v.pause();
+        v.removeAttribute("src");
+        v.load();
+      }
+    };
+  }, []);
 
   // Apply playbackRate when speed changes
   useEffect(() => {
@@ -134,12 +154,17 @@ export function ClipPlayerModal({
         v.currentTime = Math.min(v.duration || 999, v.currentTime + 1 / 30);
       } else if (e.key.toLowerCase() === "z") {
         e.preventDefault();
-        cycleZoom();
+        setZoom((prev) => {
+          const idx = ZOOM_LEVELS.indexOf(prev as (typeof ZOOM_LEVELS)[number]);
+          const next = ZOOM_LEVELS[(idx + 1) % ZOOM_LEVELS.length];
+          if (next === 1) setPan({ x: 0, y: 0 });
+          return next;
+        });
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  });
+  }, [lineup]);
 
   const cycleZoom = () => {
     setZoom((prev) => {
@@ -228,7 +253,12 @@ export function ClipPlayerModal({
       onClose={() => {
         const dialog = dialogRef.current;
         if (dialog) dialog.returnValue = "";
-        videoRef.current?.pause();
+        const v = videoRef.current;
+        if (v) {
+          v.pause();
+          v.removeAttribute("src");
+          v.load();
+        }
         onClose();
       }}
       className="w-[min(96vw,1120px)] rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl"

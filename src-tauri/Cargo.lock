@@ -432,6 +432,8 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-global-shortcut",
  "uuid",
+ "webview2-com",
+ "windows-core",
 ]
 
 [[package]]

@@ -26,10 +26,13 @@ export interface LineupQueryParams {
   side?: string;
   grenade?: string;
   sort?: SortOption;
+  limit?: number;
+  offset?: number;
 }
 
 export interface LineupListResponse {
   items: Lineup[];
   total: number;
+  hasMore: boolean;
   mapCounts: Record<string, number>;
 }

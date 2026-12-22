@@ -43,6 +43,8 @@ pub struct LineupQueryParams {
     pub side: Option<String>,
     pub grenade: Option<String>,
     pub sort: Option<String>,
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -50,6 +52,7 @@ pub struct LineupQueryParams {
 pub struct LineupListResponse {
     pub items: Vec<Lineup>,
     pub total: usize,
+    pub has_more: bool,
     pub map_counts: HashMap<String, i64>,
 }
 
@@ -103,6 +106,9 @@ const VALID_GRENADES: &[&str] = &["smoke", "flash", "molotov", "he"];
 
 const SCHEMA_SQL: &str = r#"
     PRAGMA journal_mode = WAL;
+    PRAGMA synchronous = NORMAL;
+    PRAGMA temp_store = MEMORY;
+    PRAGMA cache_size = -8000;
     PRAGMA foreign_keys = ON;
 
     CREATE TABLE IF NOT EXISTS lineups (
@@ -470,13 +476,21 @@ fn query_lineups_with_conn(
 
     let mut item_clauses = base_clauses;
     let mut item_values = base_values;
+    let mut selected_map: Option<String> = None;
     if let Some(ref map) = params.map {
         let m = map.trim();
         if !m.is_empty() && !m.eq_ignore_ascii_case("all") {
+            let map_lower = m.to_ascii_lowercase();
             item_clauses.push("l.map = ?".to_string());
-            item_values.push(SqlValue::Text(m.to_ascii_lowercase()));
+            item_values.push(SqlValue::Text(map_lower.clone()));
+            selected_map = Some(map_lower);
         }
     }
+
+    let total_matching: usize = match selected_map.as_deref() {
+        Some(m) => (*map_counts.get(m).unwrap_or(&0)).max(0) as usize,
+        None => (*map_counts.get("all").unwrap_or(&0)).max(0) as usize,
+    };
 
     let item_where = if item_clauses.is_empty() {
         String::new()
@@ -491,7 +505,15 @@ fn query_lineups_with_conn(
         _ => "ORDER BY l.created_at DESC, l.id DESC",
     };
 
-    let item_sql = format!("SELECT l.* {from_sql} {item_where} {order_sql}");
+    let offset = params.offset.unwrap_or(0).max(0);
+    let item_sql = match params.limit {
+        Some(lim) if lim > 0 => {
+            item_values.push(SqlValue::Integer(lim));
+            item_values.push(SqlValue::Integer(offset));
+            format!("SELECT l.* {from_sql} {item_where} {order_sql} LIMIT ? OFFSET ?")
+        }
+        _ => format!("SELECT l.* {from_sql} {item_where} {order_sql}"),
+    };
     let mut item_stmt = conn
         .prepare(&item_sql)
         .map_err(|e| format!("Failed to prepare lineups query: {e}"))?;
@@ -503,11 +525,12 @@ fn query_lineups_with_conn(
     for r in rows {
         items.push(r.map_err(|e| format!("Failed to parse lineup row: {e}"))?);
     }
-    let total = items.len();
+    let has_more = (offset as usize + items.len()) < total_matching;
 
     Ok(LineupListResponse {
         items,
-        total,
+        total: total_matching,
+        has_more,
         map_counts,
     })
 }
@@ -773,12 +796,65 @@ mod tests {
                 side: Some("T".to_string()),
                 grenade: Some("smoke".to_string()),
                 sort: None,
+                limit: None,
+                offset: None,
             },
         )
         .expect("search lineups");
         assert_eq!(search.total, 1);
+        assert!(!search.has_more);
         assert_eq!(search.items[0].id, created.id);
         assert_eq!(search.map_counts.get("mirage"), Some(&1));
+
+        // Verify pagination metadata
+        let second = create_lineup_with_conn(
+            &conn,
+            CreateLineupInput {
+                title: "CT Smoke from A Main".to_string(),
+                map: "mirage".to_string(),
+                side: "T".to_string(),
+                grenade: "smoke".to_string(),
+                from_callout: "A Main".to_string(),
+                to_callout: "CT".to_string(),
+                throw_type: "Left-Click + Jumpthrow".to_string(),
+                tags: vec!["execute".to_string()],
+                notes: "".to_string(),
+                setpos: "".to_string(),
+                clip_filename: "local:test2.mp4".to_string(),
+                poster_filename: None,
+                duration_sec: 5.0,
+                verified_patch: None,
+            },
+        )
+        .expect("create second lineup");
+
+        let page1 = query_lineups_with_conn(
+            &conn,
+            &LineupQueryParams {
+                limit: Some(1),
+                offset: Some(0),
+                ..LineupQueryParams::default()
+            },
+        )
+        .expect("page 1");
+        assert_eq!(page1.total, 2);
+        assert_eq!(page1.items.len(), 1);
+        assert!(page1.has_more);
+
+        let page2 = query_lineups_with_conn(
+            &conn,
+            &LineupQueryParams {
+                limit: Some(1),
+                offset: Some(1),
+                ..LineupQueryParams::default()
+            },
+        )
+        .expect("page 2");
+        assert_eq!(page2.total, 2);
+        assert_eq!(page2.items.len(), 1);
+        assert!(!page2.has_more);
+
+        delete_lineup_with_conn(&conn, second.id).expect("delete second lineup");
 
         let (updated, _, _) = update_lineup_with_conn(
             &conn,

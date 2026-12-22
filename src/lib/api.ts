@@ -11,6 +11,11 @@ export interface AppConfig {
   shortcut: string;
 }
 
+export interface BootstrapResponse {
+  config: AppConfig;
+  initialData: LineupListResponse;
+}
+
 export interface CreateLineupPayload {
   title: string;
   map: string;
@@ -47,6 +52,12 @@ export interface UpdateLineupPayload {
 
 export function getAppConfig(): Promise<AppConfig> {
   return invoke<AppConfig>("get_app_config");
+}
+
+export function bootstrapApp(
+  params: LineupQueryParams = {}
+): Promise<BootstrapResponse> {
+  return invoke<BootstrapResponse>("bootstrap_app", { params });
 }
 
 export function queryLineups(

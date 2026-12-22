@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Crosshair, Loader2 } from "lucide-react";
-import { getAppConfig, queryLineups } from "@/lib/api";
+import { bootstrapApp } from "@/lib/api";
 import { setLocalClipsDir } from "@/lib/media";
 import type { LineupListResponse } from "@/lib/types";
 import { LineupAggregator } from "@/components/LineupAggregator";
@@ -16,11 +16,10 @@ export function App() {
 
     async function bootstrap() {
       try {
-        const cfg = await getAppConfig();
-        setLocalClipsDir(cfg.localClipsDir);
-        const data = await queryLineups({});
+        const res = await bootstrapApp({ limit: 24, offset: 0 });
+        setLocalClipsDir(res.config.localClipsDir);
         if (!cancelled) {
-          setInitialData(data);
+          setInitialData(res.initialData);
         }
       } catch (err) {
         if (!cancelled) {

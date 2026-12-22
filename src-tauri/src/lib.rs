@@ -22,6 +22,13 @@ struct AppConfig {
     shortcut: String,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BootstrapResponse {
+    config: AppConfig,
+    initial_data: LineupListResponse,
+}
+
 #[tauri::command]
 fn get_app_config(db: State<'_, AppDb>) -> AppConfig {
     AppConfig {
@@ -30,6 +37,74 @@ fn get_app_config(db: State<'_, AppDb>) -> AppConfig {
         shortcut: GLOBAL_SHORTCUT.to_string(),
     }
 }
+
+#[tauri::command]
+fn bootstrap_app(
+    db: State<'_, AppDb>,
+    params: LineupQueryParams,
+) -> Result<BootstrapResponse, String> {
+    let initial_data = db.query_lineups(params)?;
+    Ok(BootstrapResponse {
+        config: AppConfig {
+            local_clips_dir: db.clips_dir.to_string_lossy().into_owned(),
+            db_path: db.db_path.to_string_lossy().into_owned(),
+            shortcut: GLOBAL_SHORTCUT.to_string(),
+        },
+        initial_data,
+    })
+}
+
+#[cfg(windows)]
+fn suspend_webview(win: &tauri::WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, ICoreWebView2_3, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+    };
+    use webview2_com::TrySuspendCompletedHandler;
+    use windows_core::Interface;
+
+    let _ = win.with_webview(|wv| unsafe {
+        let controller = wv.controller();
+        let _ = controller.SetIsVisible(false);
+        if let Ok(core) = controller.CoreWebView2() {
+            if let Ok(core19) = core.cast::<ICoreWebView2_19>() {
+                let _ = core19
+                    .SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
+            }
+            if let Ok(core3) = core.cast::<ICoreWebView2_3>() {
+                let handler = TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(())));
+                let _ = core3.TrySuspend(&handler);
+            }
+        }
+    });
+}
+
+#[cfg(windows)]
+fn resume_webview(win: &tauri::WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, ICoreWebView2_3, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    };
+    use windows_core::Interface;
+
+    let _ = win.with_webview(|wv| unsafe {
+        let controller = wv.controller();
+        let _ = controller.SetIsVisible(true);
+        if let Ok(core) = controller.CoreWebView2() {
+            if let Ok(core3) = core.cast::<ICoreWebView2_3>() {
+                let _ = core3.Resume();
+            }
+            if let Ok(core19) = core.cast::<ICoreWebView2_19>() {
+                let _ = core19
+                    .SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL);
+            }
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn suspend_webview(_win: &tauri::WebviewWindow) {}
+
+#[cfg(not(windows))]
+fn resume_webview(_win: &tauri::WebviewWindow) {}
 
 #[tauri::command]
 fn query_lineups(
@@ -166,8 +241,11 @@ pub fn run() {
                                         let visible = win.is_visible().unwrap_or(false);
                                         let focused = win.is_focused().unwrap_or(false);
                                         if visible && focused {
+                                            let _ = win.emit("window-hidden", ());
                                             let _ = win.hide();
+                                            suspend_webview(&win);
                                         } else {
+                                            resume_webview(&win);
                                             let _ = win.unminimize();
                                             let _ = win.show();
                                             let _ = win.set_focus();
@@ -199,6 +277,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_app_config,
+            bootstrap_app,
             query_lineups,
             create_lineup,
             update_lineup,

@@ -105,7 +105,7 @@ export function FilterBar({
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-900/90 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-900">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         {/* Top Row: Brand, Search, Actions */}
         <div className="flex flex-wrap items-center gap-3 py-3">
