@@ -33,7 +33,7 @@ export const LineupCard = memo(function LineupCard({
       <button
         type="button"
         onClick={() => onOpen(lineup)}
-        className="relative aspect-video w-full overflow-hidden bg-slate-950 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+        className="relative aspect-[4/3] w-full overflow-hidden bg-slate-950 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
         aria-label={`Play clip: ${lineup.title}`}
       >
         {posterUrl ? (
@@ -41,7 +41,7 @@ export const LineupCard = memo(function LineupCard({
             src={posterUrl}
             alt=""
             width={640}
-            height={360}
+            height={480}
             decoding="async"
             loading={shouldLazyLoad ? "lazy" : "eager"}
             className="h-full w-full object-cover"

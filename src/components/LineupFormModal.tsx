@@ -215,10 +215,23 @@ export function LineupFormModal({
     try {
       const canvas = document.createElement("canvas");
       canvas.width = 640;
-      canvas.height = Math.round((v.videoHeight / v.videoWidth) * 640);
+      canvas.height = 480;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
-      ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+      const targetAspect = canvas.width / canvas.height;
+      const sourceAspect = v.videoWidth / v.videoHeight;
+      let sx = 0;
+      let sy = 0;
+      let sw = v.videoWidth;
+      let sh = v.videoHeight;
+      if (sourceAspect > targetAspect) {
+        sw = v.videoHeight * targetAspect;
+        sx = (v.videoWidth - sw) / 2;
+      } else if (sourceAspect < targetAspect) {
+        sh = v.videoWidth / targetAspect;
+        sy = (v.videoHeight - sh) / 2;
+      }
+      ctx.drawImage(v, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
       canvas.toBlob(
         (blob) => {
           if (!blob) {
@@ -397,7 +410,7 @@ export function LineupFormModal({
                   !previewUrl.startsWith("blob:") ? "anonymous" : undefined
                 }
                 width={640}
-                height={360}
+                height={480}
                 controls
                 muted
                 playsInline
@@ -407,7 +420,7 @@ export function LineupFormModal({
                     setDurationSec(Math.round(dur * 10) / 10);
                   }
                 }}
-                className="aspect-video w-full rounded-lg bg-black object-contain"
+                className="aspect-[4/3] mx-auto w-[min(100%,320px)] rounded-lg bg-black object-cover"
               />
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
                 <span className="truncate font-mono">
@@ -431,7 +444,7 @@ export function LineupFormModal({
                     <img
                       src={posterPreviewUrl}
                       alt="Captured poster preview"
-                      className="h-8 w-14 rounded border border-emerald-500/40 object-cover"
+                      className="h-9 w-12 rounded border border-emerald-500/40 object-cover"
                     />
                   )}
                   <span>{posterCapturedMsg}</span>

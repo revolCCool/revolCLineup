@@ -261,20 +261,20 @@ export function ClipPlayerModal({
         }
         onClose();
       }}
-      className="w-[min(96vw,1120px)] rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl"
+      className="w-[min(97vw,1080px)] max-h-[calc(100dvh-1rem)] overflow-y-auto md:overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl"
     >
       {lineup && (
         <div className="flex flex-col">
           {/* Header */}
-          <div className="flex items-center justify-between gap-4 border-b border-slate-800 px-4 py-3 sm:px-5">
-            <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-3.5 py-2 lg:px-5 lg:py-3">
+            <div className="flex min-w-0 items-center gap-2">
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{ backgroundColor: mapInfo?.accent || "#22bec4" }}
               />
               <h1
                 id="player-modal-title"
-                className="truncate text-base font-bold text-white sm:text-lg"
+                className="truncate text-sm font-bold text-white lg:text-lg"
               >
                 {lineup.title}
               </h1>
@@ -290,61 +290,63 @@ export function ClipPlayerModal({
           </div>
 
           {/* Body: Video + Details */}
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px]">
+          <div className="grid min-h-0 grid-cols-1 md:grid-cols-[minmax(0,1fr)_248px] lg:grid-cols-[minmax(0,1fr)_310px]">
             {/* Video Stage */}
-            <div className="flex flex-col bg-slate-950">
-              <div
-                className={`relative aspect-video w-full overflow-hidden bg-black select-none ${
-                  zoom > 1
-                    ? isDragging
-                      ? "cursor-grabbing"
-                      : "cursor-grab"
-                    : "cursor-pointer"
-                }`}
-                onClick={() => {
-                  if (zoom === 1) togglePlay();
-                }}
-                onPointerDown={handleStagePointerDown}
-                onPointerMove={handleStagePointerMove}
-                onPointerUp={handleStagePointerUp}
-                onPointerCancel={handleStagePointerUp}
-              >
-                <video
-                  ref={videoRef}
-                  src={clipUrl}
-                  poster={posterUrl}
-                  width={1280}
-                  height={720}
-                  loop={isLooping}
-                  muted={isMuted}
-                  playsInline
-                  preload="auto"
-                  onPlay={() => setIsPlaying(true)}
-                  onPause={() => setIsPlaying(false)}
-                  onTimeUpdate={(e) =>
-                    setCurrentTime(e.currentTarget.currentTime)
-                  }
-                  onLoadedMetadata={(e) =>
-                    setDuration(e.currentTarget.duration || lineup.durationSec)
-                  }
-                  className="h-full w-full object-contain transition-transform duration-100"
-                  style={{
-                    transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+            <div className="flex min-h-0 flex-col bg-slate-950">
+              <div className="flex min-h-0 flex-1 items-center justify-center bg-black">
+                <div
+                  className={`relative aspect-[4/3] w-[min(100%,calc((100dvh-8.25rem)*4/3))] overflow-hidden bg-black select-none ${
+                    zoom > 1
+                      ? isDragging
+                        ? "cursor-grabbing"
+                        : "cursor-grab"
+                      : "cursor-pointer"
+                  }`}
+                  onClick={() => {
+                    if (zoom === 1) togglePlay();
                   }}
-                />
+                  onPointerDown={handleStagePointerDown}
+                  onPointerMove={handleStagePointerMove}
+                  onPointerUp={handleStagePointerUp}
+                  onPointerCancel={handleStagePointerUp}
+                >
+                  <video
+                    ref={videoRef}
+                    src={clipUrl}
+                    poster={posterUrl}
+                    width={1280}
+                    height={960}
+                    loop={isLooping}
+                    muted={isMuted}
+                    playsInline
+                    preload="auto"
+                    onPlay={() => setIsPlaying(true)}
+                    onPause={() => setIsPlaying(false)}
+                    onTimeUpdate={(e) =>
+                      setCurrentTime(e.currentTarget.currentTime)
+                    }
+                    onLoadedMetadata={(e) =>
+                      setDuration(e.currentTarget.duration || lineup.durationSec)
+                    }
+                    className="h-full w-full object-cover transition-transform duration-100"
+                    style={{
+                      transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                    }}
+                  />
 
-                {zoom > 1 && (
-                  <div className="pointer-events-none absolute top-3 left-3 rounded-md border border-brand-500/35 bg-slate-950/85 px-2 py-1 font-mono text-[11px] text-brand-300">
-                    {zoom}x Zoom · Drag to pan
-                  </div>
-                )}
+                  {zoom > 1 && (
+                    <div className="pointer-events-none absolute top-2.5 left-2.5 rounded-md border border-brand-500/35 bg-slate-950/85 px-2 py-0.5 font-mono text-[11px] text-brand-300">
+                      {zoom}x Zoom · Drag to pan
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Controls Bar */}
-              <div className="flex flex-col gap-2 border-t border-slate-800 bg-slate-950/70 px-3 py-2.5 sm:px-4">
+              <div className="flex shrink-0 flex-col gap-1.5 border-t border-slate-800 bg-slate-950/70 px-2.5 py-2 lg:gap-2 lg:px-4 lg:py-2.5">
                 {/* Scrubber */}
-                <div className="flex items-center gap-3">
-                  <span className="w-10 font-mono text-[11px] tabular-nums text-slate-400">
+                <div className="flex items-center gap-2 lg:gap-3">
+                  <span className="w-9 font-mono text-[11px] tabular-nums text-slate-400">
                     {currentTime.toFixed(1)}s
                   </span>
                   <input
@@ -361,24 +363,24 @@ export function ClipPlayerModal({
                     aria-label="Seek clip timeline"
                     className="h-1.5 flex-1 cursor-pointer appearance-none rounded-lg bg-slate-800 accent-brand-500"
                   />
-                  <span className="w-10 text-right font-mono text-[11px] tabular-nums text-slate-400">
+                  <span className="w-9 text-right font-mono text-[11px] tabular-nums text-slate-400">
                     {(duration || 0).toFixed(1)}s
                   </span>
                 </div>
 
                 {/* Action Row */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={togglePlay}
                       aria-label={isPlaying ? "Pause" : "Play"}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-200 transition hover:border-brand-500/60 hover:bg-slate-800 hover:text-white"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-200 transition hover:border-brand-500/60 hover:bg-slate-800 hover:text-white lg:h-8 lg:w-8"
                     >
                       {isPlaying ? (
-                        <Pause className="h-4 w-4" />
+                        <Pause className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
                       ) : (
-                        <Play className="ml-0.5 h-4 w-4 fill-current" />
+                        <Play className="ml-0.5 h-3.5 w-3.5 fill-current lg:h-4 lg:w-4" />
                       )}
                     </button>
 
@@ -387,7 +389,7 @@ export function ClipPlayerModal({
                       onClick={() => stepFrame(-1)}
                       title="Previous frame (,)"
                       aria-label="Step back one frame"
-                      className="inline-flex h-8 items-center rounded-lg border border-slate-800 bg-slate-900 px-2 font-mono text-[11px] text-slate-200 transition hover:border-brand-500/60 hover:bg-slate-800 hover:text-white"
+                      className="inline-flex h-7 items-center rounded-lg border border-slate-800 bg-slate-900 px-1.5 font-mono text-[10px] text-slate-200 transition hover:border-brand-500/60 hover:bg-slate-800 hover:text-white lg:h-8 lg:px-2 lg:text-[11px]"
                     >
                       <ChevronLeft className="h-3.5 w-3.5" />
                       1f
@@ -397,7 +399,7 @@ export function ClipPlayerModal({
                       onClick={() => stepFrame(1)}
                       title="Next frame (.)"
                       aria-label="Step forward one frame"
-                      className="inline-flex h-8 items-center rounded-lg border border-slate-800 bg-slate-900 px-2 font-mono text-[11px] text-slate-200 transition hover:border-brand-500/60 hover:bg-slate-800 hover:text-white"
+                      className="inline-flex h-7 items-center rounded-lg border border-slate-800 bg-slate-900 px-1.5 font-mono text-[10px] text-slate-200 transition hover:border-brand-500/60 hover:bg-slate-800 hover:text-white lg:h-8 lg:px-2 lg:text-[11px]"
                     >
                       1f
                       <ChevronRight className="h-3.5 w-3.5" />
@@ -407,12 +409,12 @@ export function ClipPlayerModal({
                       type="button"
                       onClick={() => setIsMuted((m) => !m)}
                       aria-label={isMuted ? "Unmute" : "Mute"}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-200 transition hover:border-brand-500/60 hover:bg-slate-800 hover:text-white"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-200 transition hover:border-brand-500/60 hover:bg-slate-800 hover:text-white lg:h-8 lg:w-8"
                     >
                       {isMuted ? (
-                        <VolumeX className="h-4 w-4" />
+                        <VolumeX className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
                       ) : (
-                        <Volume2 className="h-4 w-4" />
+                        <Volume2 className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
                       )}
                     </button>
 
@@ -421,7 +423,7 @@ export function ClipPlayerModal({
                       onClick={() => setIsLooping((l) => !l)}
                       aria-pressed={isLooping}
                       aria-label="Toggle loop"
-                      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+                      className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition lg:h-8 lg:w-8 ${
                         isLooping
                           ? "border-brand-500/40 bg-brand-500/15 text-brand-300"
                           : "border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:bg-slate-800 hover:text-white"
@@ -432,7 +434,7 @@ export function ClipPlayerModal({
                   </div>
 
                   {/* Speed & Crosshair Zoom */}
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex items-center gap-1.5">
                     <div
                       className="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5"
                       role="group"
@@ -443,7 +445,7 @@ export function ClipPlayerModal({
                           key={s}
                           type="button"
                           onClick={() => setSpeed(s)}
-                          className={`rounded-md px-1.5 py-1 font-mono text-[10px] font-semibold tabular-nums transition ${
+                          className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums transition lg:py-1 ${
                             speed === s
                               ? "bg-brand-600 text-white"
                               : "text-slate-400 hover:text-slate-100"
@@ -458,7 +460,7 @@ export function ClipPlayerModal({
                       type="button"
                       onClick={cycleZoom}
                       title="Crosshair zoom (Z)"
-                      className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 font-mono text-[11px] font-semibold transition ${
+                      className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 font-mono text-[11px] font-semibold transition lg:h-8 lg:px-2.5 ${
                         zoom > 1
                           ? "border-brand-500/50 bg-brand-500/15 text-brand-300"
                           : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700 hover:bg-slate-800 hover:text-white"
@@ -473,11 +475,11 @@ export function ClipPlayerModal({
             </div>
 
             {/* Metadata Sidebar */}
-            <aside className="flex flex-col gap-4 border-t border-slate-800 bg-slate-900 p-4 lg:border-t-0 lg:border-l">
+            <aside className="flex min-h-0 flex-col gap-2.5 border-t border-slate-800 bg-slate-900 p-3 md:border-t-0 md:border-l lg:gap-4 lg:p-4">
               {/* Key Badges */}
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
-                  className={`rounded border px-2 py-0.5 text-[11px] font-bold uppercase ${
+                  className={`rounded border px-2 py-0.5 text-[10px] font-bold uppercase lg:text-[11px] ${
                     lineup.side === "T"
                       ? "border-amber-400/40 bg-amber-500/15 text-amber-300"
                       : "border-sky-400/40 bg-sky-500/15 text-sky-300"
@@ -487,7 +489,7 @@ export function ClipPlayerModal({
                 </span>
                 {utilInfo && (
                   <span
-                    className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${utilInfo.borderClass} ${utilInfo.bgClass} ${utilInfo.textClass}`}
+                    className={`rounded border px-2 py-0.5 text-[10px] font-semibold lg:text-[11px] ${utilInfo.borderClass} ${utilInfo.bgClass} ${utilInfo.textClass}`}
                   >
                     {utilInfo.label}
                   </span>
@@ -499,18 +501,18 @@ export function ClipPlayerModal({
               </div>
 
               {/* Route */}
-              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5 lg:p-3">
                 <div className="mb-1 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
                   Callout Route
                 </div>
-                <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                  <span>{lineup.fromCallout}</span>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-brand-400" />
-                  <span>{lineup.toCallout}</span>
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-white lg:gap-2 lg:text-sm">
+                  <span className="truncate">{lineup.fromCallout}</span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-brand-400 lg:h-4 lg:w-4" />
+                  <span className="truncate">{lineup.toCallout}</span>
                 </div>
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-xs">
                   <span className="text-slate-400">Throw</span>
-                  <span className="rounded-md border border-brand-500/25 bg-brand-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-300">
+                  <span className="rounded-md border border-brand-500/25 bg-brand-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-brand-300 lg:text-[11px]">
                     {lineup.throwType}
                   </span>
                 </div>
@@ -518,11 +520,11 @@ export function ClipPlayerModal({
 
               {/* Tags */}
               {lineup.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1">
                   {lineup.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="rounded-md bg-slate-950/70 px-2 py-0.5 font-mono text-[10px] text-slate-400 ring-1 ring-slate-800"
+                      className="rounded-md bg-slate-950/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 ring-1 ring-slate-800 lg:px-2"
                     >
                       #{tag}
                     </span>
@@ -539,7 +541,7 @@ export function ClipPlayerModal({
                   <button
                     type="button"
                     onClick={copySetpos}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-2.5 py-2 text-left font-mono text-[10px] text-slate-300 transition hover:border-brand-500/50 hover:text-brand-200"
+                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-2.5 py-1.5 text-left font-mono text-[10px] text-slate-300 transition hover:border-brand-500/50 hover:text-brand-200 lg:py-2"
                   >
                     <span className="truncate">{lineup.setpos}</span>
                     {copiedSetpos ? (
@@ -552,39 +554,45 @@ export function ClipPlayerModal({
               )}
 
               {/* Actions */}
-              <div className="mt-auto flex flex-col gap-2 pt-2">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onEdit(lineup)}
-                    className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-800 bg-slate-800/70 px-3 text-xs font-semibold text-slate-200 transition hover:border-slate-700 hover:bg-slate-800 hover:text-white"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    Edit
-                  </button>
-                </div>
-
-                {/* Inline non-shifting delete confirmation */}
-                <div className="flex items-center justify-end gap-2">
-                  {confirmDelete && (
+              <div className="mt-auto flex items-center gap-2 pt-1">
+                {confirmDelete ? (
+                  <>
                     <button
                       type="button"
                       disabled={deleting}
                       onClick={handleDeleteConfirm}
-                      className="inline-flex h-8 items-center gap-1 rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white transition hover:bg-rose-500 disabled:opacity-60"
+                      className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white transition hover:bg-rose-500 disabled:opacity-60 lg:h-9"
                     >
                       {deleting ? "Deleting..." : "Confirm Delete"}
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete((v) => !v)}
-                    className="inline-flex h-8 items-center gap-1 rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    {confirmDelete ? "Cancel" : "Delete"}
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-slate-800 bg-slate-800/70 px-2.5 text-xs font-medium text-slate-200 transition hover:border-slate-700 hover:bg-slate-800 hover:text-white lg:h-9"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onEdit(lineup)}
+                      className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-800 bg-slate-800/70 px-3 text-xs font-semibold text-slate-200 transition hover:border-slate-700 hover:bg-slate-800 hover:text-white lg:h-9"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(true)}
+                      className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20 lg:h-9"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete
+                    </button>
+                  </>
+                )}
               </div>
             </aside>
           </div>
