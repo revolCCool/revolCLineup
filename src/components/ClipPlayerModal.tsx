@@ -9,8 +9,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ZoomIn,
-  Copy,
-  Check,
   ArrowRight,
   ShieldCheck,
 } from "lucide-react";
@@ -43,7 +41,6 @@ export function ClipPlayerModal({
 
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [copiedSetpos, setCopiedSetpos] = useState(false);
 
   // Sync native <dialog> open/close state
   useEffect(() => {
@@ -55,7 +52,6 @@ export function ClipPlayerModal({
       setPan({ x: 0, y: 0 });
       setSpeed(1);
       setIsLooping(true);
-      setCopiedSetpos(false);
       setCurrentTime(0);
       setDuration(lineup.durationSec || 0);
 
@@ -206,17 +202,6 @@ export function ClipPlayerModal({
   const handleStagePointerUp = () => {
     setIsDragging(false);
     dragStartRef.current = null;
-  };
-
-  const copySetpos = async () => {
-    if (!lineup?.setpos) return;
-    try {
-      await navigator.clipboard.writeText(lineup.setpos);
-      setCopiedSetpos(true);
-      setTimeout(() => setCopiedSetpos(false), 1800);
-    } catch {
-      // Fallback if clipboard API blocked
-    }
   };
 
   const mapInfo = lineup ? MAP_BY_ID[lineup.map] : null;
@@ -508,27 +493,6 @@ export function ClipPlayerModal({
                       #{tag}
                     </span>
                   ))}
-                </div>
-              )}
-
-              {/* Console Command Copy */}
-              {lineup.setpos && (
-                <div>
-                  <div className="mb-1 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
-                    Practice Console Command
-                  </div>
-                  <button
-                    type="button"
-                    onClick={copySetpos}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-2.5 py-1.5 text-left font-mono text-[10px] text-slate-300 transition hover:border-brand-500/50 hover:text-brand-200 lg:py-2"
-                  >
-                    <span className="truncate">{lineup.setpos}</span>
-                    {copiedSetpos ? (
-                      <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                    )}
-                  </button>
                 </div>
               )}
             </aside>

@@ -11,7 +11,6 @@ export interface Lineup {
   throwType: string;
   tags: string[];
   notes: string;
-  setpos: string;
   clipFilename: string;
   posterFilename: string | null;
   durationSec: number;
