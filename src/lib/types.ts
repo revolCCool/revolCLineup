@@ -1,4 +1,4 @@
-import type { CS2MapId, GrenadeTypeId, SideId, SortOption } from "./constants";
+import type { CS2MapId, GrenadeTypeId, SideId } from "./constants";
 
 export interface Lineup {
   id: number;
@@ -25,7 +25,6 @@ export interface LineupQueryParams {
   map?: string;
   side?: string;
   grenade?: string;
-  sort?: SortOption;
   limit?: number;
   offset?: number;
 }

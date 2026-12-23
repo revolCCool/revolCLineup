@@ -9,6 +9,9 @@ use std::sync::Mutex;
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager};
 
+const CATALOG_VERSION: &str = "2";
+pub const DEFAULT_GLOBAL_SHORTCUT: &str = "Alt+L";
+
 pub struct AppDb {
     conn: Mutex<Connection>,
     pub clips_dir: PathBuf,
@@ -44,7 +47,6 @@ pub struct LineupQueryParams {
     pub map: Option<String>,
     pub side: Option<String>,
     pub grenade: Option<String>,
-    pub sort: Option<String>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
 }
@@ -226,21 +228,86 @@ fn row_to_lineup(row: &Row<'_>) -> rusqlite::Result<Lineup> {
     })
 }
 
-/// Sanitize arbitrary user input into safe FTS5 prefix tokens.
-/// Prevents syntax errors on strings like "W+Jumpthrow" or "A-Site".
+/// Sanitize arbitrary user input into safe FTS5 query clauses.
+/// - Recognizes site/exec/defense compound phrases ("a site", "a exec", "b site", "b exec", "a defense", "b defense")
+///   and maps them to exact tag matches.
+/// - Prevents single-letter tokens (e.g. "a", "b") from wildcard-matching unrelated words.
+/// - Targets only visible columns (excluding hidden `notes`).
 pub fn build_fts_query(raw: &str) -> Option<String> {
     let tokens: Vec<String> = raw
         .trim()
         .split(|c: char| !c.is_ascii_alphanumeric())
-        .map(str::trim)
+        .map(|t| t.trim().to_ascii_lowercase())
         .filter(|t| !t.is_empty())
-        .map(|t| format!("\"{t}\"*"))
         .collect();
 
     if tokens.is_empty() {
+        return None;
+    }
+
+    let mut clauses: Vec<String> = Vec::new();
+    let mut i = 0;
+
+    while i < tokens.len() {
+        let tok = tokens[i].as_str();
+        let next = tokens.get(i + 1).map(String::as_str);
+
+        if tok == "asite" {
+            clauses.push("tags : \"a site\"".to_string());
+            i += 1;
+            continue;
+        }
+        if tok == "bsite" {
+            clauses.push("tags : \"b site\"".to_string());
+            i += 1;
+            continue;
+        }
+        if tok == "aexec" || tok == "aexecute" {
+            clauses.push("tags : \"a execute\"".to_string());
+            i += 1;
+            continue;
+        }
+        if tok == "bexec" || tok == "bexecute" {
+            clauses.push("tags : \"b execute\"".to_string());
+            i += 1;
+            continue;
+        }
+
+        if (tok == "a" || tok == "b") && next.is_some() {
+            let n = next.unwrap();
+            let is_last = i + 1 == tokens.len() - 1;
+            if n == "site" || n == "sit" || (n == "si" && is_last) {
+                clauses.push(format!("tags : \"{tok} site\""));
+                i += 2;
+                continue;
+            }
+            if n.len() >= 2 && "execute".starts_with(n) {
+                clauses.push(format!("tags : \"{tok} execute\""));
+                i += 2;
+                continue;
+            }
+            if n.len() >= 4 && "defense".starts_with(n) {
+                clauses.push(format!("tags : \"{tok} defense\""));
+                i += 2;
+                continue;
+            }
+        }
+
+        let term = if tok.len() == 1 {
+            format!("\"{tok}\"")
+        } else {
+            format!("\"{tok}\"*")
+        };
+        clauses.push(format!(
+            "{{title map side grenade from_callout to_callout throw_type tags}} : {term}"
+        ));
+        i += 1;
+    }
+
+    if clauses.is_empty() {
         None
     } else {
-        Some(tokens.join(" "))
+        Some(clauses.join(" AND "))
     }
 }
 
@@ -311,6 +378,12 @@ fn sync_bundled_catalog(
             [bundled_count.to_string()],
         )
         .map_err(|e| format!("Failed to store bundled catalog count: {e}"))?;
+        conn.execute(
+            "INSERT INTO app_meta (key, value) VALUES ('bundled_catalog_version', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [CATALOG_VERSION],
+        )
+        .map_err(|e| format!("Failed to store bundled catalog version: {e}"))?;
         return Ok(());
     }
 
@@ -325,7 +398,18 @@ fn sync_bundled_catalog(
         .and_then(|s| s.parse::<i64>().ok())
         .unwrap_or(0);
 
-    if bundled_count <= last_synced {
+    let last_version: String = conn
+        .query_row(
+            "SELECT value FROM app_meta WHERE key = 'bundled_catalog_version'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()
+        .map_err(|e| format!("Failed to read bundled catalog version: {e}"))?
+        .unwrap_or_default();
+
+    let version_changed = last_version != CATALOG_VERSION;
+    if bundled_count <= last_synced && !version_changed {
         return Ok(());
     }
 
@@ -369,6 +453,9 @@ fn sync_bundled_catalog(
     let mut exists_stmt = tx
         .prepare("SELECT 1 FROM lineups WHERE clip_filename = ?1 LIMIT 1")
         .map_err(|e| format!("Failed to prepare existence check: {e}"))?;
+    let mut update_tags_stmt = tx
+        .prepare("UPDATE lineups SET tags = ?1 WHERE clip_filename = ?2")
+        .map_err(|e| format!("Failed to prepare catalog tag sync: {e}"))?;
     let mut insert_stmt = tx
         .prepare(
             "INSERT INTO lineups (
@@ -387,6 +474,11 @@ fn sync_bundled_catalog(
             .map_err(|e| format!("Failed to check existing lineup: {e}"))?
             .unwrap_or(false);
         if already_present {
+            if version_changed {
+                update_tags_stmt
+                    .execute(rusqlite::params![r.7, r.10])
+                    .map_err(|e| format!("Failed to update tags for {}: {e}", r.10))?;
+            }
             continue;
         }
         insert_stmt
@@ -398,6 +490,7 @@ fn sync_bundled_catalog(
     }
 
     drop(exists_stmt);
+    drop(update_tags_stmt);
     drop(insert_stmt);
 
     tx.execute(
@@ -406,6 +499,18 @@ fn sync_bundled_catalog(
         [bundled_count.to_string()],
     )
     .map_err(|e| format!("Failed to update bundled catalog count: {e}"))?;
+
+    tx.execute(
+        "INSERT INTO app_meta (key, value) VALUES ('bundled_catalog_version', ?1)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        [CATALOG_VERSION],
+    )
+    .map_err(|e| format!("Failed to update bundled catalog version: {e}"))?;
+
+    if version_changed {
+        tx.execute("INSERT INTO lineups_fts(lineups_fts) VALUES('rebuild')", [])
+            .map_err(|e| format!("Failed to rebuild FTS5 index: {e}"))?;
+    }
 
     tx.commit()
         .map_err(|e| format!("Failed to commit catalog sync transaction: {e}"))?;
@@ -466,6 +571,41 @@ impl AppDb {
             clips_dir,
             db_path,
         })
+    }
+
+    pub fn get_global_shortcut(&self) -> Result<Option<String>, String> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| "Database lock poisoned.".to_string())?;
+        let raw: Option<String> = conn
+            .query_row(
+                "SELECT value FROM app_meta WHERE key = 'global_shortcut'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|e| format!("Failed to read global shortcut: {e}"))?;
+        Ok(match raw {
+            None => Some(DEFAULT_GLOBAL_SHORTCUT.to_string()),
+            Some(s) if s.trim().is_empty() => None,
+            Some(s) => Some(s.trim().to_string()),
+        })
+    }
+
+    pub fn set_global_shortcut(&self, shortcut: Option<&str>) -> Result<(), String> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| "Database lock poisoned.".to_string())?;
+        let val = shortcut.map(str::trim).unwrap_or("");
+        conn.execute(
+            "INSERT INTO app_meta (key, value) VALUES ('global_shortcut', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [val],
+        )
+        .map_err(|e| format!("Failed to save global shortcut: {e}"))?;
+        Ok(())
     }
 
     pub fn query_lineups(&self, params: LineupQueryParams) -> Result<LineupListResponse, String> {
@@ -629,12 +769,7 @@ fn query_lineups_with_conn(
         format!("WHERE {}", item_clauses.join(" AND "))
     };
 
-    let order_sql = match params.sort.as_deref() {
-        Some("title") => "ORDER BY l.title ASC, l.id DESC",
-        Some("newest") => "ORDER BY l.created_at DESC, l.id DESC",
-        _ if fts_query.is_some() => "ORDER BY bm25(lineups_fts), l.id DESC",
-        _ => "ORDER BY l.created_at DESC, l.id DESC",
-    };
+    let order_sql = "ORDER BY l.created_at DESC, l.id DESC";
 
     let offset = params.offset.unwrap_or(0).max(0);
     let item_sql = match params.limit {

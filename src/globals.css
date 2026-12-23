@@ -65,26 +65,11 @@ dialog[open] {
   flex-direction: column;
 }
 
-/* Validate inputs only after interaction */
-.cs2-field input:user-invalid,
-.cs2-field select:user-invalid,
-.cs2-field textarea:user-invalid,
-.cs2-field input.user-invalid-fallback,
-.cs2-field select.user-invalid-fallback,
-.cs2-field textarea.user-invalid-fallback {
-  border-color: #f43f5e;
-  background-color: rgba(244, 63, 94, 0.1);
-}
-
-.cs2-field .error-msg {
+/* Hide native Chromium/WebView2 search clear button so only custom clear renders */
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
   display: none;
-  color: #fda4af;
-  font-size: 0.75rem;
-  margin-top: 0.25rem;
-}
-
-.cs2-field :is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) + .error-msg {
-  display: block;
 }
 
 /* Subtle thin horizontal scrollbar for map strip */

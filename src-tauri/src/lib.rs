@@ -8,7 +8,6 @@ use tauri::ipc::{InvokeBody, Request};
 use tauri::{Emitter, Manager, State};
 use uuid::Uuid;
 
-const GLOBAL_SHORTCUT: &str = "Alt+L";
 const MAX_VIDEO_BYTES: usize = 100 * 1024 * 1024;
 const MAX_IMAGE_BYTES: usize = 5 * 1024 * 1024;
 const ALLOWED_VIDEO_EXTS: &[&str] = &[".mp4", ".webm", ".mov"];
@@ -19,7 +18,7 @@ const ALLOWED_IMAGE_EXTS: &[&str] = &[".jpg", ".jpeg", ".png", ".webp"];
 struct AppConfig {
     local_clips_dir: String,
     db_path: String,
-    shortcut: String,
+    shortcut: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -30,12 +29,13 @@ struct BootstrapResponse {
 }
 
 #[tauri::command]
-fn get_app_config(db: State<'_, AppDb>) -> AppConfig {
-    AppConfig {
+fn get_app_config(db: State<'_, AppDb>) -> Result<AppConfig, String> {
+    let shortcut = db.get_global_shortcut()?;
+    Ok(AppConfig {
         local_clips_dir: db.clips_dir.to_string_lossy().into_owned(),
         db_path: db.db_path.to_string_lossy().into_owned(),
-        shortcut: GLOBAL_SHORTCUT.to_string(),
-    }
+        shortcut,
+    })
 }
 
 #[tauri::command]
@@ -43,15 +43,100 @@ fn bootstrap_app(
     db: State<'_, AppDb>,
     params: LineupQueryParams,
 ) -> Result<BootstrapResponse, String> {
+    let shortcut = db.get_global_shortcut()?;
     let initial_data = db.query_lineups(params)?;
     Ok(BootstrapResponse {
         config: AppConfig {
             local_clips_dir: db.clips_dir.to_string_lossy().into_owned(),
             db_path: db.db_path.to_string_lossy().into_owned(),
-            shortcut: GLOBAL_SHORTCUT.to_string(),
+            shortcut,
         },
         initial_data,
     })
+}
+
+#[cfg(desktop)]
+fn register_shortcut_str(app: &tauri::AppHandle, raw: &str) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+
+    let parsed = raw
+        .parse::<Shortcut>()
+        .map_err(|e| format!("Invalid hotkey \"{raw}\": {e}"))?;
+    app.global_shortcut()
+        .register(parsed)
+        .map_err(|e| format!("Could not register hotkey \"{raw}\": {e}"))
+}
+
+#[tauri::command]
+fn set_global_shortcut(
+    app: tauri::AppHandle,
+    db: State<'_, AppDb>,
+    shortcut: Option<String>,
+) -> Result<Option<String>, String> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_global_shortcut::GlobalShortcutExt;
+
+        let cleaned = shortcut
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+
+        if let Some(ref next) = cleaned {
+            // Validate syntax before unregistering the active hotkey
+            let _ = next
+                .parse::<tauri_plugin_global_shortcut::Shortcut>()
+                .map_err(|e| format!("Invalid hotkey \"{next}\": {e}"))?;
+        }
+
+        let previous = db.get_global_shortcut().ok().flatten();
+        let _ = app.global_shortcut().unregister_all();
+
+        if let Some(ref next) = cleaned {
+            if let Err(err) = register_shortcut_str(&app, next) {
+                if let Some(ref prev) = previous {
+                    let _ = register_shortcut_str(&app, prev);
+                }
+                return Err(err);
+            }
+        }
+
+        db.set_global_shortcut(cleaned.as_deref())?;
+        Ok(cleaned)
+    }
+
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, db, shortcut);
+        Err("Global shortcuts are only supported on desktop.".to_string())
+    }
+}
+
+#[tauri::command]
+fn set_shortcut_paused(
+    app: tauri::AppHandle,
+    db: State<'_, AppDb>,
+    paused: bool,
+) -> Result<(), String> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_global_shortcut::GlobalShortcutExt;
+
+        if paused {
+            let _ = app.global_shortcut().unregister_all();
+        } else {
+            let _ = app.global_shortcut().unregister_all();
+            if let Some(saved) = db.get_global_shortcut()? {
+                let _ = register_shortcut_str(&app, &saved);
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, db, paused);
+        Ok(())
+    }
 }
 
 #[cfg(windows)]
@@ -254,44 +339,33 @@ pub fn run() {
             {
                 use tauri_plugin_global_shortcut::ShortcutState;
 
-                let plugin_result = tauri_plugin_global_shortcut::Builder::new()
-                    .with_shortcuts([GLOBAL_SHORTCUT])
-                    .map(|builder| {
-                        builder
-                            .with_handler(|app_handle, _shortcut, event| {
-                                if event.state == ShortcutState::Pressed {
-                                    if let Some(win) = app_handle.get_webview_window("main") {
-                                        let visible = win.is_visible().unwrap_or(false);
-                                        let focused = win.is_focused().unwrap_or(false);
-                                        if visible && focused {
-                                            let _ = win.emit("window-hidden", ());
-                                            let _ = win.hide();
-                                            suspend_webview(&win);
-                                        } else {
-                                            resume_webview(&win);
-                                            let _ = win.unminimize();
-                                            let _ = win.show();
-                                            let _ = win.set_focus();
-                                            let _ = win.emit("focus-search", ());
-                                        }
-                                    }
+                let plugin = tauri_plugin_global_shortcut::Builder::new()
+                    .with_handler(|app_handle, _shortcut, event| {
+                        if event.state == ShortcutState::Pressed {
+                            if let Some(win) = app_handle.get_webview_window("main") {
+                                let visible = win.is_visible().unwrap_or(false);
+                                let focused = win.is_focused().unwrap_or(false);
+                                if visible && focused {
+                                    let _ = win.emit("window-hidden", ());
+                                    let _ = win.hide();
+                                    suspend_webview(&win);
+                                } else {
+                                    resume_webview(&win);
+                                    let _ = win.unminimize();
+                                    let _ = win.show();
+                                    let _ = win.set_focus();
+                                    let _ = win.emit("focus-search", ());
                                 }
-                            })
-                            .build()
-                    });
-
-                match plugin_result {
-                    Ok(plugin) => {
-                        if let Err(err) = app.handle().plugin(plugin) {
-                            eprintln!(
-                                "Warning: failed to register global shortcut {GLOBAL_SHORTCUT}: {err}"
-                            );
+                            }
                         }
-                    }
-                    Err(err) => {
-                        eprintln!(
-                            "Warning: failed to configure global shortcut {GLOBAL_SHORTCUT}: {err}"
-                        );
+                    })
+                    .build();
+
+                if let Err(err) = app.handle().plugin(plugin) {
+                    eprintln!("Warning: failed to initialize global shortcut plugin: {err}");
+                } else if let Ok(Some(saved)) = app.state::<AppDb>().get_global_shortcut() {
+                    if let Err(err) = register_shortcut_str(app.handle(), &saved) {
+                        eprintln!("Warning: failed to register global shortcut {saved}: {err}");
                     }
                 }
             }
@@ -306,6 +380,8 @@ pub fn run() {
             update_lineup,
             delete_lineup,
             save_local_media,
+            set_global_shortcut,
+            set_shortcut_paused,
         ])
         .run(tauri::generate_context!())
         .expect("error while running CS2 Lineups desktop application");

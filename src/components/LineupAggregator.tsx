@@ -1,29 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { Crosshair, Plus } from "lucide-react";
-import { deleteLineup, queryLineups } from "@/lib/api";
+import { Crosshair } from "lucide-react";
+import { queryLineups } from "@/lib/api";
 import type { Lineup, LineupListResponse } from "@/lib/types";
-import type { SortOption } from "@/lib/constants";
 import { FilterBar } from "./FilterBar";
 import { VirtualLineupGrid } from "./VirtualLineupGrid";
 import { ClipPlayerModal } from "./ClipPlayerModal";
-import { LineupFormModal } from "./LineupFormModal";
+import { SettingsModal } from "./SettingsModal";
 
 const PAGE_SIZE = 8;
 
 interface LineupAggregatorProps {
   initialData: LineupListResponse;
+  initialShortcut: string | null;
   initialParams: {
     q: string;
     map: string;
     side: string;
     grenade: string;
-    sort: SortOption;
   };
 }
 
 export function LineupAggregator({
   initialData,
+  initialShortcut,
   initialParams,
 }: LineupAggregatorProps) {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -34,7 +34,6 @@ export function LineupAggregator({
   const [map, setMap] = useState(initialParams.map);
   const [side, setSide] = useState(initialParams.side);
   const [grenade, setGrenade] = useState(initialParams.grenade);
-  const [sort, setSort] = useState<SortOption>(initialParams.sort);
 
   const [items, setItems] = useState<Lineup[]>(initialData.items);
   const [total, setTotal] = useState<number>(initialData.total);
@@ -46,8 +45,8 @@ export function LineupAggregator({
   const [loadingMore, setLoadingMore] = useState(false);
 
   const [activeLineup, setActiveLineup] = useState<Lineup | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingLineup, setEditingLineup] = useState<Lineup | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcut, setShortcut] = useState<string | null>(initialShortcut);
 
   const hasActiveFilters = useMemo(
     () =>
@@ -69,7 +68,6 @@ export function LineupAggregator({
         map,
         side,
         grenade,
-        sort,
         limit: PAGE_SIZE,
         offset: 0,
       });
@@ -84,7 +82,7 @@ export function LineupAggregator({
         setLoading(false);
       }
     }
-  }, [q, map, side, grenade, sort]);
+  }, [q, map, side, grenade]);
 
   const loadMore = useCallback(async () => {
     if (loading || loadingMore || !hasMore) return;
@@ -96,7 +94,6 @@ export function LineupAggregator({
         map,
         side,
         grenade,
-        sort,
         limit: PAGE_SIZE,
         offset: items.length,
       });
@@ -114,9 +111,9 @@ export function LineupAggregator({
         setLoadingMore(false);
       }
     }
-  }, [loading, loadingMore, hasMore, q, map, side, grenade, sort, items.length]);
+  }, [loading, loadingMore, hasMore, q, map, side, grenade, items.length]);
 
-  // Listen for global Alt+L shortcut focus and hide events from Tauri backend
+  // Listen for global hotkey focus and hide events from Tauri backend
   useEffect(() => {
     let disposed = false;
     const unlisteners: (() => void)[] = [];
@@ -131,6 +128,7 @@ export function LineupAggregator({
 
     listen("window-hidden", () => {
       setActiveLineup(null);
+      setSettingsOpen(false);
     }).then((fn) => {
       if (disposed) fn();
       else unlisteners.push(fn);
@@ -157,7 +155,7 @@ export function LineupAggregator({
   // Keyboard shortcuts: / or Ctrl+K focuses search, Esc clears when focused
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (activeLineup || formOpen) return;
+      if (activeLineup || settingsOpen) return;
 
       const target = e.target as HTMLElement | null;
       const isTyping =
@@ -185,20 +183,13 @@ export function LineupAggregator({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeLineup, formOpen, q]);
-
-  const handleDelete = async (lineup: Lineup) => {
-    await deleteLineup(lineup.id);
-    setActiveLineup(null);
-    await fetchLineups();
-  };
+  }, [activeLineup, settingsOpen, q]);
 
   const handleResetFilters = () => {
     setQ("");
     setMap("all");
     setSide("all");
     setGrenade("all");
-    setSort("newest");
   };
 
   return (
@@ -208,7 +199,6 @@ export function LineupAggregator({
         map={map}
         side={side}
         grenade={grenade}
-        sort={sort}
         mapCounts={mapCounts}
         totalResults={total}
         hasActiveFilters={hasActiveFilters}
@@ -217,12 +207,8 @@ export function LineupAggregator({
         onMapChange={setMap}
         onSideChange={setSide}
         onGrenadeChange={setGrenade}
-        onSortChange={setSort}
         onResetFilters={handleResetFilters}
-        onAddClick={() => {
-          setEditingLineup(null);
-          setFormOpen(true);
-        }}
+        onSettingsClick={() => setSettingsOpen(true)}
       />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
@@ -245,13 +231,13 @@ export function LineupAggregator({
               No lineups match your filters
             </h2>
             <p className="mt-1.5 text-xs text-slate-400">
-              Try clearing a filter, searching a callout name like{" "}
-              <span className="font-mono text-slate-300">window</span> or{" "}
-              <span className="font-mono text-slate-300">coffins</span>, or
-              upload a new MP4 clip.
+              Try clearing a filter or searching a callout like{" "}
+              <span className="font-mono text-slate-300">window</span>,{" "}
+              <span className="font-mono text-slate-300">a site</span>, or{" "}
+              <span className="font-mono text-slate-300">b exec</span>.
             </p>
-            <div className="mt-5 flex items-center gap-2">
-              {hasActiveFilters && (
+            {hasActiveFilters && (
+              <div className="mt-5">
                 <button
                   type="button"
                   onClick={handleResetFilters}
@@ -259,19 +245,8 @@ export function LineupAggregator({
                 >
                   Clear Filters
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingLineup(null);
-                  setFormOpen(true);
-                }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-600 px-4 text-xs font-semibold text-white shadow-lg shadow-brand-950/50 transition hover:bg-brand-500"
-              >
-                <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-                Add Lineup
-              </button>
-            </div>
+              </div>
+            )}
           </div>
         )}
       </main>
@@ -279,27 +254,13 @@ export function LineupAggregator({
       <ClipPlayerModal
         lineup={activeLineup}
         onClose={() => setActiveLineup(null)}
-        onEdit={(lineup) => {
-          setActiveLineup(null);
-          setEditingLineup(lineup);
-          setFormOpen(true);
-        }}
-        onDelete={handleDelete}
       />
 
-      <LineupFormModal
-        open={formOpen}
-        editing={editingLineup}
-        onClose={() => {
-          setFormOpen(false);
-          setEditingLineup(null);
-        }}
-        onSaved={(saved) => {
-          setFormOpen(false);
-          setEditingLineup(null);
-          setActiveLineup(saved);
-          fetchLineups();
-        }}
+      <SettingsModal
+        open={settingsOpen}
+        shortcut={shortcut}
+        onClose={() => setSettingsOpen(false)}
+        onShortcutChange={setShortcut}
       />
     </div>
   );

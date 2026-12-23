@@ -9,6 +9,7 @@ export function App() {
   const [initialData, setInitialData] = useState<LineupListResponse | null>(
     null
   );
+  const [initialShortcut, setInitialShortcut] = useState<string | null>("Alt+L");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -19,6 +20,7 @@ export function App() {
         const res = await bootstrapApp({ limit: 8, offset: 0 });
         setLocalClipsDir(res.config.localClipsDir);
         if (!cancelled) {
+          setInitialShortcut(res.config.shortcut);
           setInitialData(res.initialData);
         }
       } catch (err) {
@@ -59,7 +61,7 @@ export function App() {
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3 text-slate-400">
         <Loader2 className="h-6 w-6 animate-spin text-brand-400" />
         <span className="font-mono text-xs tracking-wide uppercase">
-          Loading CS2 Lineups...
+          Loading CS Lineups...
         </span>
       </div>
     );
@@ -68,12 +70,12 @@ export function App() {
   return (
     <LineupAggregator
       initialData={initialData}
+      initialShortcut={initialShortcut}
       initialParams={{
         q: "",
         map: "all",
         side: "all",
         grenade: "all",
-        sort: "newest",
       }}
     />
   );

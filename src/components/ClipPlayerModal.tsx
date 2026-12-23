@@ -9,8 +9,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ZoomIn,
-  Pencil,
-  Trash2,
   Copy,
   Check,
   ArrowRight,
@@ -23,8 +21,6 @@ import { getMediaUrl } from "@/lib/media";
 interface ClipPlayerModalProps {
   lineup: Lineup | null;
   onClose: () => void;
-  onEdit: (lineup: Lineup) => void;
-  onDelete: (lineup: Lineup) => Promise<void>;
 }
 
 const ZOOM_LEVELS = [1, 2, 3] as const;
@@ -32,8 +28,6 @@ const ZOOM_LEVELS = [1, 2, 3] as const;
 export function ClipPlayerModal({
   lineup,
   onClose,
-  onEdit,
-  onDelete,
 }: ClipPlayerModalProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -50,8 +44,6 @@ export function ClipPlayerModal({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [copiedSetpos, setCopiedSetpos] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
   // Sync native <dialog> open/close state
   useEffect(() => {
@@ -64,8 +56,6 @@ export function ClipPlayerModal({
       setSpeed(1);
       setIsLooping(true);
       setCopiedSetpos(false);
-      setConfirmDelete(false);
-      setDeleting(false);
       setCurrentTime(0);
       setDuration(lineup.durationSec || 0);
 
@@ -226,17 +216,6 @@ export function ClipPlayerModal({
       setTimeout(() => setCopiedSetpos(false), 1800);
     } catch {
       // Fallback if clipboard API blocked
-    }
-  };
-
-  const handleDeleteConfirm = async () => {
-    if (!lineup) return;
-    setDeleting(true);
-    try {
-      await onDelete(lineup);
-      onClose();
-    } finally {
-      setDeleting(false);
     }
   };
 
@@ -552,48 +531,6 @@ export function ClipPlayerModal({
                   </button>
                 </div>
               )}
-
-              {/* Actions */}
-              <div className="mt-auto flex items-center gap-2 pt-1">
-                {confirmDelete ? (
-                  <>
-                    <button
-                      type="button"
-                      disabled={deleting}
-                      onClick={handleDeleteConfirm}
-                      className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white transition hover:bg-rose-500 disabled:opacity-60 lg:h-9"
-                    >
-                      {deleting ? "Deleting..." : "Confirm Delete"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(false)}
-                      className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-slate-800 bg-slate-800/70 px-2.5 text-xs font-medium text-slate-200 transition hover:border-slate-700 hover:bg-slate-800 hover:text-white lg:h-9"
-                    >
-                      Cancel
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => onEdit(lineup)}
-                      className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-800 bg-slate-800/70 px-3 text-xs font-semibold text-slate-200 transition hover:border-slate-700 hover:bg-slate-800 hover:text-white lg:h-9"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(true)}
-                      className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20 lg:h-9"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Delete
-                    </button>
-                  </>
-                )}
-              </div>
             </aside>
           </div>
         </div>

@@ -7,11 +7,10 @@ import {
 } from "react";
 import {
   Search,
-  Plus,
+  Settings,
   X,
   RotateCcw,
   Crosshair,
-  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -19,7 +18,6 @@ import {
   CS2_MAPS,
   GRENADE_TYPES,
   SIDES,
-  type SortOption,
 } from "@/lib/constants";
 
 interface FilterBarProps {
@@ -27,7 +25,6 @@ interface FilterBarProps {
   map: string;
   side: string;
   grenade: string;
-  sort: SortOption;
   mapCounts: Record<string, number>;
   totalResults: number;
   hasActiveFilters: boolean;
@@ -36,9 +33,8 @@ interface FilterBarProps {
   onMapChange: (val: string) => void;
   onSideChange: (val: string) => void;
   onGrenadeChange: (val: string) => void;
-  onSortChange: (val: SortOption) => void;
   onResetFilters: () => void;
-  onAddClick: () => void;
+  onSettingsClick: () => void;
 }
 
 export function FilterBar({
@@ -46,7 +42,6 @@ export function FilterBar({
   map,
   side,
   grenade,
-  sort,
   mapCounts,
   totalResults,
   hasActiveFilters,
@@ -55,9 +50,8 @@ export function FilterBar({
   onMapChange,
   onSideChange,
   onGrenadeChange,
-  onSortChange,
   onResetFilters,
-  onAddClick,
+  onSettingsClick,
 }: FilterBarProps) {
   const mapStripRef = useRef<HTMLDivElement | null>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -113,13 +107,8 @@ export function FilterBar({
             <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-brand-500/25 bg-slate-950/90 text-brand-400 shadow-sm">
               <Crosshair className="h-5 w-5" />
             </div>
-            <div className="leading-tight">
-              <div className="text-sm font-bold tracking-wide text-white">
-                CS2 LINEUPS
-              </div>
-              <div className="font-mono text-[10px] tracking-widest text-brand-400 uppercase">
-                Desktop Vault · Alt+L
-              </div>
+            <div className="text-sm font-bold tracking-wide text-white">
+              CS Lineups
             </div>
           </div>
 
@@ -130,9 +119,9 @@ export function FilterBar({
               type="search"
               value={q}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search mirage window, coffins, ct spawn..."
-              aria-label="Search CS2 lineups"
-              className="h-10 w-full rounded-xl border border-slate-800 bg-slate-950/70 pr-20 pl-9 text-sm text-slate-100 placeholder:text-slate-500 transition focus:bg-slate-950 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              placeholder="Search mirage window, a site, b exec..."
+              aria-label="Search CS Lineups"
+              className="h-10 w-full rounded-xl border border-slate-800 bg-slate-950/70 pr-10 pl-9 text-sm text-slate-100 placeholder:text-slate-500 transition focus:bg-slate-950 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
             />
             <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1.5">
               {q ? (
@@ -158,11 +147,12 @@ export function FilterBar({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onAddClick}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 text-xs font-semibold text-white shadow-lg shadow-brand-950/50 transition hover:bg-brand-500 active:scale-[0.99]"
+              onClick={onSettingsClick}
+              aria-label="Settings"
+              title="Settings"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-800 bg-slate-950/60 text-slate-300 transition hover:border-slate-700 hover:bg-slate-800/70 hover:text-white"
             >
-              <Plus className="h-4 w-4 stroke-[2.5]" />
-              <span>Add Lineup</span>
+              <Settings className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -337,23 +327,6 @@ export function FilterBar({
             <span className="font-mono text-[11px] tabular-nums text-slate-400">
               {totalResults} {totalResults === 1 ? "clip" : "clips"}
             </span>
-
-            <div className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950/70 px-2 py-0.5">
-              <ArrowUpDown className="h-3 w-3 text-slate-400" />
-              <select
-                value={sort}
-                onChange={(e) => onSortChange(e.target.value as SortOption)}
-                aria-label="Sort lineups"
-                className="bg-transparent text-[11px] font-medium text-slate-200 focus:outline-none"
-              >
-                <option value="newest" className="bg-slate-900">
-                  Newest
-                </option>
-                <option value="title" className="bg-slate-900">
-                  A–Z
-                </option>
-              </select>
-            </div>
 
             {hasActiveFilters && (
               <button
