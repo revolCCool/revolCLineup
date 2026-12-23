@@ -1,18 +1,36 @@
 # CS2 Lineups (Desktop App)
 
-A lightweight **Counter-Strike 2** utility lineup aggregator desktop app built with **Tauri v2**, **Vite**, **React 19**, **Tailwind CSS v4**, and embedded **Rust SQLite (`rusqlite` + FTS5)**. Designed to pop up in a fraction of a second during freeze time with low RAM usage.
+A lightweight **Counter-Strike 2** utility lineup viewer built for freeze time. Pop it up from anywhere, search **580 curated lineups across 10 maps**, and watch crisp looping throw clips without eating into your FPS or RAM.
+
+**[Download the latest Windows installer (~2 MB)](https://github.com/revolCCool/revolCLineup/releases/latest)**
 
 ## Features
 
-- **Freeze-Time Global Hotkey (`Alt+L`):** Press `Alt+L` anywhere to toggle the window open/hidden and immediately focus the search bar.
-- **Instant Local Search (FTS5):** Press `/` or `Ctrl+K` to search callouts, titles, tags, or throw types against the bundled local SQLite database (`%APPDATA%\com.cs2lineups.app\lineups.db`) using **FTS5** prefix matching and `bm25()` ranking.
-- **Looping Clip Player:** Streams curated clips directly from **Cloudflare R2** (`$0` egress, tiny desktop installer) with:
-  - Slow-motion speed controls (`0.25x`, `0.5x`, `0.75x`, `1x`, `1.25x`)
-  - Frame stepping (`,` / `.`)
-  - Crosshair zoom (`1x`, `2x`, `3x`) with click-and-drag pan (`Z`)
-  - One-click `setpos` / `setang` console command copy
-- **Local Vault Additions:** Adding or editing a lineup inside the desktop app saves new clips/posters locally in `%APPDATA%\com.cs2lineups.app\clips\` (no R2 API secrets embedded in the executable).
-- **Bundled Fonts:** Ships Inter Variable and JetBrains Mono Variable locally for crisp typography offline.
+### Built for Freeze Time
+- **Instant Global Hotkey** — Press `Alt+L` anywhere to show or hide the app and jump straight into search. Rebind to any combo or F-key (or disable it) in **Settings**.
+- **Fast Search & Filters** — Press `/` or `Ctrl+K` to search callouts, titles, tags, or throw types across **580 curated lineups** on **10 CS2 maps** (*Mirage, Inferno, Dust2, Ancient, Anubis, Nuke, Train, Vertigo, Overpass, Cache*), with one-click **Map**, **Side (`T` / `CT`)**, and **Utility (`Smoke`, `Flash`, `Molotov`, `HE`)** filters.
+- **4:3 & Narrow-Window Friendly** — Clean responsive layout with wheel-scrollable map tabs for stretched or side-monitor setups.
+
+### Precision Clip Player
+- **Seamless Looping Playback** — Click any lineup card to watch crisp, ad-free looping clips streamed directly from Cloudflare R2 CDN.
+- **Slow-Motion & Frame Stepping** — Switch between `0.25x`–`1.25x` speed or step frame-by-frame (`,` / `.`) to catch exact release timing.
+- **Crosshair Zoom (`Z`)** — Toggle `1x` / `2x` / `3x` zoom and drag to pan so you can inspect pixel-accurate aim references.
+
+### Lightweight by Design
+- **Tiny ~2 MB Windows Installer** — Powered by Tauri v2 with bundled offline search and fonts.
+- **Low RAM Footprint** — Row-virtualized grid, click-to-play cards, automatic memory trim when you Alt-Tab back to CS2, and full WebView2 suspend while hidden.
+- **Automatic Catalog Updates** — New lineups bundled in future releases sync automatically into your local search database.
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Alt+L` | Show/hide the app from anywhere *(customizable in Settings)* |
+| `/` or `Ctrl+K` | Focus the search bar |
+| `Space` | Play / pause clip |
+| `,` / `.` | Step backward / forward one frame |
+| `Z` | Cycle crosshair zoom (`1x` → `2x` → `3x`) |
+| `Esc` | Close modal or clear focused search |
 
 ## Prerequisites (for building from source)
 
@@ -54,7 +72,7 @@ The desktop app reads `VITE_R2_PUBLIC_URL` at build time (defaults to the config
 │   ├── main.tsx
 │   ├── App.tsx
 │   ├── globals.css
-│   ├── components/           # FilterBar, LineupAggregator, LineupCard, ClipPlayerModal, LineupFormModal
+│   ├── components/           # FilterBar, LineupAggregator, VirtualLineupGrid, LineupCard, ClipPlayerModal, SettingsModal
 │   └── lib/
 │       ├── api.ts            # Typed Tauri IPC command wrappers
 │       ├── constants.ts
@@ -68,6 +86,6 @@ The desktop app reads `VITE_R2_PUBLIC_URL` at build time (defaults to the config
     ├── resources/lineups.db  # Bundled seed DB copied to %APPDATA% on first launch
     └── src/
         ├── main.rs
-        ├── lib.rs            # Tauri commands, raw-byte local media save, Alt+L shortcut
+        ├── lib.rs            # Tauri commands, read-only viewer, customizable global hotkey
         └── db.rs             # Embedded rusqlite + FTS5 database layer
 ```
